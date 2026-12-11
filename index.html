@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23c9a352'/%3E%3C/svg%3E" />
+    <title>Last Terminus — Demo</title>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud">
+      <div class="panel top-left">
+        <div class="title">LAST TERMINUS</div>
+        <div class="stat"><span class="label">ระยะทาง</span><span id="hud-distance">0</span> m</div>
+        <div class="stat"><span class="label">ความเร็ว</span><span id="hud-speed">0</span> km/h</div>
+      </div>
+
+      <div class="panel lever" id="speed-lever">
+        <div class="lever-title">ความเร็ว</div>
+        <button data-gear="2">เร่ง</button>
+        <button data-gear="1">ปกติ</button>
+        <button data-gear="0">ประหยัด</button>
+        <div class="hint">W / S</div>
+      </div>
+
+      <div class="panel bottom-left hint-box">
+        <div>ล้อเมาส์: ซูม · คลิกขวาค้าง: เลื่อนกล้อง · F: กล้องกลับที่ยาน</div>
+        <div>Space: หยุดเวลา · L: ไฟหน้า</div>
+      </div>
+
+      <div id="paused" class="hidden">หยุดเวลา</div>
+      <div id="fps" class="panel"></div>
+    </div>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
