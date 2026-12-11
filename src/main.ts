@@ -13,7 +13,13 @@ import { ShipSim, TUNING } from './sim/shipSim';
 import { Hud } from './ui/hud';
 import { CrewBar } from './ui/crewBar';
 import { RoomLabels } from './ui/roomLabels';
-import { loadSave, writeSave } from './save';
+import { clearSave, loadSave, writeSave } from './save';
+import { Combat, COMBAT } from './combat/combat';
+import { Station } from './world/station';
+import { ROUTE_EVENTS, routeEnd, ashBlend, inAsh, SHORTCUT_LEN, DETOUR_LEN, type Branch } from './game/route';
+import { Modal } from './ui/modal';
+import { RouteBar } from './ui/routeBar';
+import { EdgeMarkers } from './ui/edgeMarkers';
 
 // Speed gears from the GDD: economy / normal / boost (units are metres per second).
 const GEAR_SPEEDS = [4, 6.5, 10] as const;
@@ -60,7 +66,12 @@ const state = {
   paused: false,
   cutaway: save.cutaway,
   exteriorAlpha: save.cutaway ? 0 : 1,
+  phase: save.phase,
+  branch: save.branch as Branch,
+  eventsDone: new Set(save.eventsDone),
+  split: save.split, // turret share of the steam (0 = all engine, 1 = all guns)
 };
+const HEAT_DAMAGE = 0.12; // hull/s in the Ash Desert without heat protection (GDD hazard)
 if (!save.headlight) ship.toggleHeadlight();
 
 const crew = new CrewManager(save.crew);
@@ -79,6 +90,28 @@ const sim = new ShipSim({
 });
 sim.load(save.sim);
 
+const combat = new Combat(ship, sim, {
+  onKill: (kind) => {
+    sim.scrap += kind === 'rustmite' ? COMBAT.rustmite.scrap : COMBAT.buggy.scrap;
+  },
+  onShipHit: () => iso.shake(0.6),
+  onEvade: () => toast('หลบกระสุนได้!', 1.2),
+  onBlast: () => {
+    blastQueued = true;
+  },
+  onEscape: () => hud.banner('หนีโจรพ้นแล้ว!', 2.5),
+});
+scene.add(combat.group);
+let blastQueued = false;
+
+const stationA = new Station(0, 'A');
+const stationB = new Station(routeEnd(state.branch), 'B');
+scene.add(stationA.group, stationB.group);
+
+const modal = new Modal();
+const routeBar = new RouteBar();
+const edgeMarkers = new EdgeMarkers();
+
 // Short-lived messages shown with the warnings.
 const toasts: { text: string; until: number }[] = [];
 let clockTime = 0;
@@ -91,8 +124,13 @@ const hud = new Hud({
   onGear: (g) => setGear(g),
   onVent: () => vent(),
   onPreset: (i) => crew.applyPreset(i),
+  onSplit: (v) => {
+    state.split = v;
+  },
+  onBlast: () => blast(),
 });
 hud.setGear(state.gear);
+hud.setSplit(state.split);
 
 const crewBar = new CrewBar(crew, {
   onSelect: (c) => crew.select(crew.selected === c ? null : c),
@@ -114,6 +152,118 @@ function vent(): void {
     if (sim.crewIn(crew.crew, 'boiler').length === 0) toast('ต้องมีคนอยู่ในห้องหม้อไอน้ำถึงจะระบายไอได้');
   }
 }
+
+function blast(): void {
+  if (!combat.steamBlast()) {
+    if (sim.pressure < COMBAT.blast.cost) toast(`ต้องมีแรงดันอย่างน้อย ${COMBAT.blast.cost}`);
+  }
+}
+
+function setPaused(p: boolean): void {
+  state.paused = p;
+  hud.setPaused(p && !modal.open);
+}
+
+// --- Route flow: station screens, events, fork, arrival, defeat ---------------------
+function restart(): void {
+  clearSave();
+  location.reload();
+}
+
+function showStart(): void {
+  modal.show(
+    'สถานี A',
+    [
+      'ยานของคุณพร้อมออกเดินทางไปสถานี B แล้ว ระหว่างทางมีทุ่งสนิม จุดทรัพยากร และทางแยกให้เลือก',
+      'จัดลูกเรือให้ดี: ต้องมีคนตักถ่านที่หม้อไอน้ำ คนขับที่สะพาน และพลปืนประจำป้อม ป้อมปืนยิงเองอัตโนมัติ',
+      'ถ้าตัวยานเหลือ 0 เกมจบ',
+    ],
+    [{ label: 'ออกเดินทาง', primary: true, onClick: () => (state.phase = 'travel') }],
+  );
+}
+
+function showFork(): void {
+  setPaused(true);
+  modal.show(
+    'ทางแยก',
+    ['ข้างหน้าแยกเป็นสองทาง เลือกเส้นทางไปสถานี B'],
+    [
+      {
+        label: 'ทางลัด: ทะเลทรายเถ้า',
+        sub: `${SHORTCUT_LEN} m · ความร้อนกัดตัวยาน · มีโจรไล่`,
+        onClick: () => chooseBranch('shortcut'),
+      },
+      {
+        label: 'ทางอ้อม: ทุ่งสนิม',
+        sub: `${DETOUR_LEN} m · กินเชื้อเพลิงมากกว่า · อาจเจอ Rustmite`,
+        onClick: () => chooseBranch('detour'),
+      },
+    ],
+  );
+}
+
+function chooseBranch(b: Branch): void {
+  state.branch = b;
+  state.eventsDone.add('fork');
+  stationB.at = routeEnd(b);
+  setPaused(false);
+}
+
+function showArrived(): void {
+  modal.show(
+    'ถึงสถานี B',
+    [
+      `ตัวยานเหลือ ${Math.ceil(sim.hull)} · เชื้อเพลิงเหลือ ${Math.ceil(sim.fuel)} · เศษเหล็ก ${Math.floor(sim.scrap)} · Cogs ${Math.floor(sim.cogs)}`,
+      'ตลาดและอู่อัปเกรดของสถานีจะมาใน step 5',
+    ],
+    [{ label: 'เล่นใหม่ตั้งแต่สถานี A', primary: true, onClick: restart }],
+  );
+}
+
+function showLost(): void {
+  modal.show(
+    'ยานพัง',
+    [`ยานของคุณพังลงหลังเดินทางมา ${Math.floor(state.distance).toLocaleString()} m`, 'ลองจัดลูกเรือและแบ่งไอน้ำใหม่ แล้วออกเดินทางอีกครั้ง'],
+    [{ label: 'เริ่มใหม่', primary: true, onClick: restart }],
+  );
+}
+
+function runEvents(): void {
+  if (state.phase !== 'travel') return;
+  for (const ev of ROUTE_EVENTS) {
+    if (state.eventsDone.has(ev.id)) continue;
+    if (ev.branch && ev.branch !== state.branch) continue;
+    if (ev.kind === 'arrive' || state.distance < ev.at) continue;
+    switch (ev.kind) {
+      case 'fork':
+        if (!modal.open) showFork();
+        return;
+      case 'landing':
+        state.eventsDone.add(ev.id);
+        toast('จุดทรัพยากร: ฉากลงจอดเก็บของจะมาใน step 4', 4);
+        break;
+      case 'swarm':
+        state.eventsDone.add(ev.id);
+        combat.spawnSwarm(ev.size ?? 6);
+        hud.banner(ev.title);
+        setPaused(true);
+        crew.applyPreset(1);
+        toast('เปลี่ยนเป็นโหมดรบให้แล้ว · ป้อมยิงเอง · Q พ่นไอน้ำไล่ตัวที่เกาะยาน', 5);
+        break;
+      case 'raiders':
+        state.eventsDone.add(ev.id);
+        combat.spawnRaiders(ev.size ?? 2);
+        hud.banner(ev.title);
+        setPaused(true);
+        toast('สู้เพื่อชิงเศษเหล็ก หรือกดเร่ง (W) ให้เร็วกว่าโจรจนหนีพ้น', 5);
+        break;
+    }
+  }
+}
+
+if (state.phase === 'start') showStart();
+else if (state.phase === 'arrived') showArrived();
+else if (state.phase === 'lost') showLost();
 
 function sendSelectedTo(room: RoomId): void {
   const c = crew.selected;
@@ -184,8 +334,10 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'Space':
       e.preventDefault();
-      state.paused = !state.paused;
-      hud.setPaused(state.paused);
+      if (!modal.open) setPaused(!state.paused);
+      break;
+    case 'KeyQ':
+      blast();
       break;
     case 'KeyL':
       ship.toggleHeadlight();
@@ -219,6 +371,10 @@ window.addEventListener('resize', () => {
 const timer = new THREE.Timer();
 timer.connect(document);
 const tmp = new THREE.Vector3();
+const fogRust = new THREE.Color(PALETTE.fog);
+const skyRust = new THREE.Color(PALETTE.sky);
+const fogAsh = new THREE.Color(0x9c958c);
+let ashWarned = false;
 const up = new THREE.Vector3();
 let smokeTimer = 0;
 let dustTimer = 0;
@@ -227,19 +383,47 @@ let saveTimer = 0;
 function frame(): void {
   timer.update();
   const realDt = Math.min(timer.getDelta(), 0.1);
-  const dt = state.paused ? 0 : realDt;
+  const dt = state.paused || modal.open ? 0 : realDt;
   clockTime += realDt;
 
   // Without anyone on the bridge the ship can only crawl along in economy.
   const manned = sim.bridgeManned(crew.crew);
   const effGear = manned ? state.gear : 0;
-  const target = GEAR_SPEEDS[effGear] * sim.powerFactor();
-  state.speed += (target - state.speed) * Math.min(1, dt * 0.7);
-  const shift = state.speed * dt;
+  // Steam split: more to the guns means faster fire but a weaker engine (1 = balanced).
+  const engineMult = 1.4 - 0.8 * state.split;
+  const turretMult = 0.4 + 1.2 * state.split;
+  let target = GEAR_SPEEDS[effGear] * sim.powerFactor() * Math.min(1.15, engineMult);
+  // Stop at the stations: parked at A before departure, braking into B at the end.
+  const end = routeEnd(state.branch);
+  if (state.phase !== 'travel') target = 0;
+  else if (state.branch && state.distance > end - 80) target = Math.min(target, Math.max(1.5, (end - state.distance) * 0.2));
+  state.speed += (target - state.speed) * Math.min(1, dt * (target < state.speed ? 1.2 : 0.7));
+  let shift = state.speed * dt;
+  if (state.branch && state.distance + shift > end) shift = Math.max(0, end - state.distance);
   state.distance += shift;
 
   crew.update(dt);
-  sim.update(dt, crew.crew, effGear, shift);
+  sim.update(dt, crew.crew, effGear, shift, engineMult);
+  combat.update(dt, state.speed, state.distance, crew.crew, effGear, turretMult);
+  if (inAsh(state.distance, state.branch)) sim.hull = Math.max(0, sim.hull - HEAT_DAMAGE * dt);
+  runEvents();
+  if (state.phase === 'travel' && sim.hull <= 0) {
+    state.phase = 'lost';
+    combat.clear();
+    showLost();
+  }
+  if (state.phase === 'travel' && state.branch && state.distance >= end - 0.5 && !combat.active) {
+    state.speed = 0;
+    state.phase = 'arrived';
+    hud.banner('ถึงสถานี B', 3);
+    showArrived();
+  }
+  stationA.update(dt, state.distance);
+  stationB.update(dt, state.distance);
+  const ash = ashBlend(state.distance, state.branch);
+  ground.setAsh(ash);
+  (scene.fog as THREE.Fog).color.copy(fogRust).lerp(fogAsh, ash);
+  (scene.background as THREE.Color).copy(skyRust).lerp(fogAsh, ash * 0.8);
 
   ground.update(state.distance);
   ship.update(dt, state.speed, state.distance);
@@ -291,6 +475,16 @@ function frame(): void {
     }
   }
   // Steam from the relief valve while venting; a big cloud on a burst.
+  if (blastQueued) {
+    // Scalding steam all along the hull.
+    for (let i = 0; i < 50; i++) {
+      tmp.set(THREE.MathUtils.randFloat(-8, 7.5), 3.6, (Math.random() < 0.5 ? -1 : 1) * 3.6);
+      ship.body.localToWorld(tmp);
+      up.set((Math.random() - 0.5) * 2, 2 + Math.random() * 2, Math.sign(tmp.z) * (2 + Math.random() * 3));
+      steam.emit(tmp, { life: 1.2, size: 0.6, growth: 1.8, vel: up, jitter: 1.2 });
+    }
+    blastQueued = false;
+  }
   if (ventQueued || burstQueued) {
     ship.hull.ventPoint.getWorldPosition(tmp);
     const n = burstQueued ? 40 : 12;
@@ -317,6 +511,16 @@ function frame(): void {
   if (sim.stokeRate === 0 && sim.pressure < 40 && sim.fuel > 0) warnings.push({ text: 'ไม่มีคนตักถ่าน แรงดันกำลังตก' });
   for (let i = toasts.length - 1; i >= 0; i--) if (toasts[i].until < clockTime) toasts.splice(i, 1);
   for (const t of toasts) warnings.push({ text: t.text, info: true });
+  if (inAsh(state.distance, state.branch)) {
+    warnings.push({ text: 'ทะเลทรายเถ้า: ความร้อนกัดกร่อนตัวยาน' });
+    if (!ashWarned) {
+      ashWarned = true;
+      toast('ยานยังไม่มีระบบระบายความร้อน ต้องอัปเกรดที่สถานี', 5);
+    }
+  }
+  if (combat.latchedCount > 0) warnings.push({ text: `Rustmite เกาะยาน ${combat.latchedCount} ตัว! กด Q พ่นไอน้ำ` });
+  if (combat.active && !crew.crew.some((c) => (c.room === 'turretL' || c.room === 'turretR') && c.atPost))
+    warnings.push({ text: 'ไม่มีคนประจำป้อมปืน' });
   if (crew.selected) warnings.push({ text: `เลือก ${crew.selected.name} แล้ว คลิกห้องเพื่อส่งไป`, info: true });
 
   iso.update(realDt);
@@ -329,9 +533,14 @@ function frame(): void {
     stoke: sim.stokeRate,
     drain: sim.drainRate,
     canVent: sim.canVent(crew.crew),
+    canBlast: combat.canBlast(),
+    scrap: sim.scrap,
+    cogs: sim.cogs,
     warnings,
   });
   crewBar.update();
+  routeBar.update(state.distance, state.branch, combat.raidersActive ? combat.chaseGauge : null);
+  edgeMarkers.update(combat.positions(), iso.camera);
   roomLabels.update(
     ship.body,
     iso.camera,
@@ -350,6 +559,10 @@ function frame(): void {
       cutaway: state.cutaway,
       sim: sim.snapshot(),
       crew: crew.save(),
+      phase: state.phase,
+      branch: state.branch,
+      eventsDone: [...state.eventsDone],
+      split: state.split,
     });
   }
 
@@ -359,4 +572,4 @@ function frame(): void {
 requestAnimationFrame(frame);
 
 // Handy for debugging and balancing from the console.
-Object.assign(window, { game: { sim, crew, state, TUNING } });
+Object.assign(window, { game: { sim, crew, state, combat, TUNING } });

@@ -164,3 +164,68 @@ kbd { font-size: 10px; opacity: 0.7; }
 }
 .bottom-left { max-width: 300px; }
 @media (max-width: 1100px) { .hint-box { display: none; } }
+
+/* --- Step 3: route, combat, dialogs -------------------------------------------- */
+.res .cogs-l { width: auto; margin: 0 6px 0 14px; }
+.route {
+  top: 14px; left: 50%; transform: translateX(-50%);
+  width: min(560px, 46vw); padding: 10px 18px 8px;
+}
+.route-track { position: relative; height: 30px; margin: 0 8px; }
+.route-track::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 8px; height: 3px;
+  background: repeating-linear-gradient(90deg, var(--brass) 0 8px, transparent 8px 13px);
+}
+.route-ash { position: absolute; top: 5px; height: 9px; background: rgba(170, 160, 150, 0.55); border-radius: 4px; }
+.route-node { position: absolute; top: 4px; transform: translateX(-50%); text-align: center; }
+.route-node .dot { display: block; width: 11px; height: 11px; margin: 0 auto; border-radius: 50%; background: var(--iron); border: 2px solid var(--brass); }
+.route-node .lbl { display: block; font-size: 10px; white-space: nowrap; opacity: 0.85; margin-top: 2px; }
+.route-ship {
+  position: absolute; top: 2px; width: 16px; height: 16px; transform: translateX(-50%);
+  background: #ffd27a; clip-path: polygon(0 20%, 70% 20%, 100% 50%, 70% 80%, 0 80%); z-index: 2;
+}
+.route-remain { text-align: right; font-size: 11px; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.chase { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-top: 4px; }
+.chase-fill { background: linear-gradient(90deg, #6a8f4e, #b7d36a); }
+#warnings { top: 104px; }
+#banner {
+  position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%);
+  font-size: 40px; font-weight: 700; letter-spacing: 3px; color: #ffcf8a;
+  text-shadow: 0 3px 14px #000, 0 0 2px #000; pointer-events: none; text-align: center;
+}
+#paused small { display: block; font-size: 14px; letter-spacing: 1px; text-align: center; opacity: 0.8; }
+.edge-marker {
+  position: absolute; width: 0; height: 0; display: none;
+  border-top: 10px solid transparent; border-bottom: 10px solid transparent; border-left: 18px solid #e0402a;
+  filter: drop-shadow(0 0 4px #000);
+}
+.split { margin: 8px 0 6px; }
+.split-labels { display: flex; justify-content: space-between; font-size: 10px; opacity: 0.75; }
+#split { width: 100%; accent-color: var(--brass); }
+#blast-btn {
+  font: inherit; font-size: 13px; width: 100%; padding: 5px 0; cursor: pointer;
+  color: var(--text); background: #5a2a1a; border: 1px solid #c0602a; border-radius: 5px;
+}
+#blast-btn:disabled { opacity: 0.4; cursor: default; }
+#modal {
+  position: absolute; inset: 0; background: rgba(15, 10, 6, 0.55); pointer-events: auto;
+  display: flex; align-items: center; justify-content: center;
+}
+#modal.hidden { display: none; }
+.modal-card {
+  width: min(520px, 92vw); padding: 22px 26px;
+  background: linear-gradient(160deg, #3a2c1e, #1e1711); border: 2px solid var(--brass); border-radius: 10px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+.modal-card h2 { margin: 0 0 10px; color: var(--brass); letter-spacing: 2px; }
+#modal-body p { margin: 6px 0; line-height: 1.55; }
+#modal-buttons { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+#modal-buttons button {
+  flex: 1 1 180px; font: inherit; color: var(--text); cursor: pointer; text-align: left;
+  background: var(--iron); border: 1px solid var(--brass-dark); border-radius: 7px; padding: 10px 12px;
+}
+#modal-buttons button:hover { border-color: var(--brass); }
+#modal-buttons button.primary { background: linear-gradient(180deg, var(--brass), var(--brass-dark)); color: #1a1208; font-weight: 700; }
+#modal-buttons .sub { font-size: 12px; font-weight: 400; opacity: 0.8; margin-top: 3px; }
+.gauge-panel { bottom: 14px; }
+.chase.hidden { display: none; }
