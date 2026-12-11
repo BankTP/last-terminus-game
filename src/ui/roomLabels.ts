@@ -44,7 +44,7 @@ export class RoomLabels {
       const i = info(id);
       const cap = `${i.crew}/${i.slots}`;
       if (it.cap.textContent !== cap) it.cap.textContent = cap;
-      const dmg = i.hp < 100 ? `⚠ ${Math.round(i.hp)}%` : '';
+      const dmg = i.hp < 100 ? `⚠ ${Math.floor(i.hp)}%` : '';
       if (it.dmg.textContent !== dmg) it.dmg.textContent = dmg;
       it.el.classList.toggle('full', i.crew >= i.slots);
     }
