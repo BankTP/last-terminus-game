@@ -23,6 +23,11 @@ npm run build    # typecheck + production build into dist/
 | Recenter camera | F |
 | Pause | Space |
 | Headlight | L |
+| Select crew | Click a crew member or their portrait |
+| Send crew to a room | Click a room (or drag the portrait onto it) |
+| Crew presets: travel / combat / repair | 1 / 2 / 3 |
+| Cutaway / exterior view | C |
+| Vent steam | V (needs someone in the boiler room) |
 
 ## Build order
 
@@ -39,5 +44,8 @@ npm run build    # typecheck + production build into dist/
 - `src/scene/` — isometric camera, lighting
 - `src/world/` — scrolling terrain chunks, particle puffs
 - `src/ship/` — the land ship model and animation
-- `src/ui/` — HUD
+- `src/ship/layout.ts` — rooms, doors, crew roster and presets (edit here to change the ship)
+- `src/crew/` — crew figures, walking between rooms, assignment rules
+- `src/sim/shipSim.ts` — steam pressure, fuel, room damage and repair; all numbers in `TUNING`
+- `src/ui/` — HUD, pressure gauge, crew bar, room labels
 - `src/save.ts` — versioned localStorage save

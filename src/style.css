@@ -79,3 +79,88 @@ html, body {
 .hidden { display: none; }
 
 #fps { top: 14px; right: 14px; font-size: 11px; padding: 4px 8px; opacity: 0.6; }
+
+/* --- Step 2: bars, gauge, crew ------------------------------------------------ */
+.bar-row { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-top: 4px; }
+.bar-row .label { width: 64px; }
+.bar { flex: 1; height: 9px; background: #15110d; border: 1px solid var(--brass-dark); border-radius: 5px; overflow: hidden; min-width: 70px; }
+.fill { height: 100%; width: 50%; transition: width 0.2s; }
+.fill.hull { background: linear-gradient(90deg, #8f3b1f, #d0693a); }
+.fill.fuel { background: linear-gradient(90deg, #3d3a33, #a89a7a); }
+.num { width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
+.bar-row.low .num { color: #ff7a4a; animation: blink 0.8s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
+
+.gauge-panel {
+  right: 138px;
+  bottom: 14px;
+  width: 150px;
+  padding: 8px 10px 10px;
+  text-align: center;
+  pointer-events: auto;
+}
+#gauge { width: 128px; height: 128px; display: block; margin: 0 auto; }
+.g-face { fill: #efe1bd; stroke: var(--brass); stroke-width: 5; }
+.g-red { fill: none; stroke: #c3311b; stroke-width: 9; }
+.g-tick { stroke: #3a2c1c; stroke-width: 2; }
+.g-needle { stroke: #1d1510; stroke-width: 3.5; stroke-linecap: round; transition: transform 0.12s linear; transform-origin: 60px 60px; }
+.g-hub { fill: var(--brass-dark); }
+.g-value { font: 700 15px 'Segoe UI', sans-serif; fill: #2a1f14; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.g-label { font: 9px 'Segoe UI', sans-serif; fill: #6a5232; text-anchor: middle; }
+.gauge-panel.danger .g-face { fill: #f5c9b5; animation: blink 0.5s steps(2) infinite; }
+.flow { font-size: 11px; opacity: 0.75; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+#vent-btn {
+  font: inherit; font-size: 13px; width: 100%; padding: 5px 0; cursor: pointer;
+  color: var(--text); background: var(--iron); border: 1px solid var(--brass-dark); border-radius: 5px;
+}
+#vent-btn:disabled { opacity: 0.4; cursor: default; }
+#vent-btn:not(:disabled):hover { border-color: var(--brass); }
+kbd { font-size: 10px; opacity: 0.7; }
+
+#warnings {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 6px; align-items: center;
+}
+.warn {
+  background: rgba(120, 30, 14, 0.9); border: 1px solid #e0603a; border-radius: 6px;
+  padding: 5px 12px; font-size: 14px; animation: blink 1s steps(2) infinite;
+}
+.warn.info { background: rgba(40, 32, 22, 0.9); border-color: var(--brass-dark); animation: none; }
+
+.room-label {
+  position: absolute; transform: translate(-50%, -100%);
+  font-size: 11px; white-space: nowrap; padding: 2px 7px; border-radius: 10px;
+  background: rgba(28, 22, 17, 0.78); border: 1px solid rgba(201, 163, 82, 0.5);
+  transition: opacity 0.2s;
+}
+.room-label .cap { color: var(--brass); margin-left: 4px; font-variant-numeric: tabular-nums; }
+.room-label .dmg { color: #ff7a4a; margin-left: 4px; }
+.room-label.full .cap { color: #9a8a6a; }
+
+.crew-dock {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: auto;
+}
+.presets { display: flex; gap: 6px; }
+.presets button {
+  font: inherit; font-size: 12px; color: var(--text); cursor: pointer;
+  background: rgba(28, 22, 17, 0.9); border: 1px solid var(--brass-dark); border-radius: 12px; padding: 3px 10px;
+}
+.presets button:hover { border-color: var(--brass); }
+.crew-bar { position: static; display: flex; gap: 8px; padding: 8px; }
+.crew-card {
+  width: 84px; padding: 6px 4px 5px; border-radius: 6px; text-align: center; cursor: grab;
+  background: var(--iron); border: 1px solid var(--brass-dark); touch-action: none;
+}
+.crew-card:hover { border-color: var(--brass); }
+.crew-card.selected { border-color: #ffd27a; box-shadow: 0 0 0 2px rgba(255, 210, 122, 0.45); }
+.crew-card .hat { width: 26px; height: 26px; border-radius: 50%; margin: 0 auto 3px; border: 2px solid #1a1208; }
+.crew-card .nm { font-size: 13px; font-weight: 700; }
+.crew-card .rl { font-size: 10px; opacity: 0.7; }
+.crew-card .where { font-size: 10px; color: var(--brass); margin-top: 2px; min-height: 13px; }
+#drag-ghost {
+  position: fixed; pointer-events: none; transform: translate(-50%, -50%);
+  width: 30px; height: 30px; border-radius: 50%; border: 2px solid #ffd27a; box-shadow: 0 0 10px #000;
+}
+.bottom-left { max-width: 300px; }
+@media (max-width: 1100px) { .hint-box { display: none; } }
