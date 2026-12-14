@@ -104,6 +104,27 @@ export class CrewMember {
     return this.path.length === 0 && !this.onGround && !this.exiting;
   }
 
+  private suit: THREE.Group | null = null;
+
+  /** Protective suit Lv2: a breathing mask and an air tank. */
+  setSuit(on: boolean): void {
+    if (on && !this.suit) {
+      const dark = new THREE.MeshStandardMaterial({ color: 0x2b2a28, flatShading: true, roughness: 0.6 });
+      const brass = new THREE.MeshStandardMaterial({ color: 0xc9a352, flatShading: true, metalness: 0.8, roughness: 0.35 });
+      this.suit = new THREE.Group();
+      const mask = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.26), dark);
+      mask.position.set(0.15, 1.15, 0);
+      const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 6), brass);
+      filter.rotation.z = Math.PI / 2;
+      filter.position.set(0.25, 1.1, 0);
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.45, 6), brass);
+      tank.position.set(-0.25, 0.85, 0);
+      this.suit.add(mask, filter, tank);
+      this.figure.add(this.suit);
+    }
+    if (this.suit) this.suit.visible = on;
+  }
+
   setSelected(sel: boolean): void {
     this.ring.visible = sel;
   }

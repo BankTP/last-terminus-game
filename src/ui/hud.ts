@@ -12,6 +12,7 @@ export interface HudFrame {
   distance: number;
   speed: number;
   hull: number;
+  hullMax: number;
   fuel: number;
   pressure: number;
   stoke: number;
@@ -125,8 +126,8 @@ export class Hud {
     this.distanceEl.textContent = Math.floor(f.distance).toLocaleString();
     this.speedEl.textContent = (f.speed * 3.6).toFixed(0);
     this.hullEl.textContent = Math.ceil(f.hull).toString();
-    this.hullFill.style.width = `${f.hull}%`;
-    this.hullEl.parentElement!.classList.toggle('low', f.hull < 30);
+    this.hullFill.style.width = `${(f.hull / f.hullMax) * 100}%`;
+    this.hullEl.parentElement!.classList.toggle('low', f.hull < f.hullMax * 0.3);
     this.fuelEl.textContent = Math.ceil(f.fuel).toString();
     this.fuelFill.style.width = `${f.fuel}%`;
     this.fuelEl.parentElement!.classList.toggle('low', f.fuel < 15);

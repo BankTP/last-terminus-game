@@ -260,3 +260,45 @@ kbd { font-size: 10px; opacity: 0.7; }
 .crew-card .hp div { height: 100%; background: #6a8f4e; }
 .crew-card.away { border-style: dashed; }
 .crew-card.dead { opacity: 0.35; pointer-events: none; }
+
+/* --- Step 5: station ------------------------------------------------------------- */
+#station {
+  position: absolute; inset: 0; pointer-events: auto;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(15, 10, 6, 0.25), rgba(15, 10, 6, 0.7));
+}
+#station.hidden { display: none; }
+.st-card {
+  width: min(720px, 94vw); max-height: 88vh; overflow: auto; padding: 20px 24px;
+  background: linear-gradient(160deg, #3a2c1e, #1e1711); border: 2px solid var(--brass); border-radius: 10px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+.st-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+.st-head h2 { margin: 0 0 4px; color: var(--brass); letter-spacing: 1px; }
+.st-head p { margin: 0; font-size: 13px; opacity: 0.8; line-height: 1.5; max-width: 420px; }
+.st-wallet { font-size: 13px; line-height: 1.7; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.st-wallet b { color: var(--brass); }
+.st-tabs { display: flex; gap: 6px; margin: 16px 0 10px; border-bottom: 1px solid var(--brass-dark); }
+.st-tabs button {
+  font: inherit; font-size: 14px; color: var(--text); background: none; border: 1px solid transparent; border-bottom: 0;
+  padding: 7px 14px; cursor: pointer; border-radius: 6px 6px 0 0; opacity: 0.7;
+}
+.st-tabs button.on { opacity: 1; border-color: var(--brass-dark); background: rgba(201, 163, 82, 0.12); }
+.st-tabs button:disabled { opacity: 0.3; cursor: default; }
+.st-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  padding: 10px 4px; border-bottom: 1px solid rgba(201, 163, 82, 0.15);
+}
+.st-row .t { font-weight: 700; }
+.st-row .d { font-size: 12px; opacity: 0.75; margin-top: 2px; }
+.st-row .cost { font-size: 12px; color: var(--brass); margin-top: 2px; }
+.st-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.st-acts button, #st-leave {
+  font: inherit; font-size: 13px; color: var(--text); cursor: pointer;
+  background: var(--iron); border: 1px solid var(--brass-dark); border-radius: 5px; padding: 6px 12px; min-height: 34px;
+}
+.st-acts button:hover:not(:disabled) { border-color: var(--brass); }
+.st-acts button:disabled { opacity: 0.35; cursor: default; }
+.st-acts button.owned { background: #3d5a32; border-color: #6a8f4e; opacity: 1; }
+#st-leave.primary { background: linear-gradient(180deg, var(--brass), var(--brass-dark)); color: #1a1208; font-weight: 700; }
+.st-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; font-size: 12px; opacity: 0.9; }

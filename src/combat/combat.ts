@@ -4,6 +4,7 @@ import { HULL_X0, HULL_X1, HULL_Z, roomAt, type RoomId } from '../ship/layout';
 import type { Ship } from '../ship/ship';
 import type { ShipSim } from '../sim/shipSim';
 import type { CrewMember } from '../crew/crew';
+import { UPGRADE_EFFECTS } from '../game/economy';
 
 /**
  * Auto-battle (GDD): turrets fire on their own; the player wins through crew placement,
@@ -293,7 +294,7 @@ export class Combat {
           e.x = e.tx;
           e.z = e.tz;
           if (e.room) this.sim.damageRoom(e.room, COMBAT.rustmite.bite * dt);
-          this.sim.hull = Math.max(0, this.sim.hull - COMBAT.rustmite.hullBite * dt);
+          this.sim.damageHull(COMBAT.rustmite.hullBite * dt);
         }
         // Scuttle animation.
         const speed = e.state === 'latched' ? 30 : 22;
@@ -406,7 +407,7 @@ export class Combat {
       const target = best.mesh.position.clone();
       target.y += best.kind === 'buggy' ? 1 : 0.3;
       if (Math.random() < hitChance) {
-        best.hp -= COMBAT.turret.damage;
+        best.hp -= COMBAT.turret.damage * (this.sim.has('turrets') ? UPGRADE_EFFECTS.turretDamage : 1);
         if (best.hp <= 0) this.kill(best);
       } else {
         target.x += (Math.random() - 0.5) * 3;
@@ -438,7 +439,7 @@ export class Combat {
       return;
     }
     this.hostile.add(from, toWorld);
-    this.sim.hull = Math.max(0, this.sim.hull - COMBAT.buggy.shotDamage);
+    this.sim.damageHull(COMBAT.buggy.shotDamage);
     const room = roomAt(to.x, THREE.MathUtils.clamp(to.z, -HULL_Z + 0.1, HULL_Z - 0.1))?.id ?? null;
     if (room) this.sim.damageRoom(room, COMBAT.buggy.roomDamage);
     this.cb.onShipHit(room);

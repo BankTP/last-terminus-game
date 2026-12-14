@@ -4,6 +4,8 @@ import { FLOOR_Y } from './layout';
 import { terrainHeight } from '../world/ground';
 import { MATS, box, cyl } from './parts';
 import { buildHull, type HullParts } from './hull';
+import { FLOOR_Y as DECK_FLOOR, HULL_X0, HULL_X1, HULL_Z } from './layout';
+import type { UpgradeId } from '../game/economy';
 
 /**
  * Exterior of the land ship, built from primitives. The ship faces +X.
@@ -145,6 +147,61 @@ export class Ship {
     this.body.add(this.furnaceLight);
 
     this.layoutPlates();
+  }
+
+  private readonly upgradeParts = new Map<UpgradeId, THREE.Object3D[]>();
+
+  /** Upgrades change the ship's shape (GDD: progress you can see). Idempotent. */
+  applyUpgrades(owned: Set<UpgradeId>): void {
+    for (const id of owned) {
+      if (this.upgradeParts.has(id)) continue;
+      const parts: THREE.Object3D[] = [];
+      if (id === 'turrets') {
+        for (const [tid, side] of [
+          ['turretL', -1],
+          ['turretR', 1],
+        ] as const) {
+          const t = this.hull.turrets[tid];
+          for (const off of [-0.26, 0.26]) {
+            const b = cyl(0.11, 0.14, 2.3, MATS.brass, 6);
+            b.rotation.x = Math.PI / 2;
+            b.position.set(off, 0.35, side * 1.2);
+            t.add(b);
+            parts.push(b);
+          }
+          const shield = box(1.3, 0.7, 0.15, MATS.ironDark, 0, 0.45, side * 0.75);
+          t.add(shield);
+          parts.push(shield);
+        }
+      } else if (id === 'boiler') {
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 6), MATS.brass);
+        dome.position.set(-2.5, DECK_FLOOR + 2.45, 0);
+        dome.castShadow = true;
+        this.hull.interior.add(dome);
+        parts.push(dome);
+        for (const x of [-3.2, -1.8]) {
+          for (const y of [2.6, 4.4]) {
+            const ring = cyl(0.5, 0.5, 0.2, MATS.brass, 10);
+            ring.position.set(x, DECK_FLOOR + y, -2.75);
+            this.hull.always.add(ring);
+            parts.push(ring);
+          }
+        }
+      } else if (id === 'armour') {
+        // Armoured skirts over both tracks.
+        for (const side of [-1, 1]) {
+          const skirt = box(HULL_X1 - HULL_X0 + 0.6, 1.1, 0.18, MATS.iron, (HULL_X0 + HULL_X1) / 2, DECK_FLOOR - 0.65, side * (HULL_Z + 1.0));
+          this.body.add(skirt);
+          parts.push(skirt);
+          for (let i = 0; i < 6; i++) {
+            const stripe = box(0.25, 1.12, 0.2, MATS.rust, HULL_X0 + 1.2 + i * 2.5, DECK_FLOOR - 0.65, side * (HULL_Z + 1.02));
+            this.body.add(stripe);
+            parts.push(stripe);
+          }
+        }
+      }
+      this.upgradeParts.set(id, parts);
+    }
   }
 
   toggleHeadlight(): void {

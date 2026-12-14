@@ -14,6 +14,7 @@ export interface SaveData {
   crew: CrewSave | null;
   phase: 'start' | 'travel' | 'landed' | 'arrived' | 'lost';
   dead: string[];
+  won: boolean;
   branch: 'shortcut' | 'detour' | null;
   eventsDone: string[];
   split: number;
@@ -30,6 +31,7 @@ const DEFAULTS: SaveData = {
   branch: null,
   eventsDone: [],
   dead: [],
+  won: false,
   split: 0.5,
 };
 
