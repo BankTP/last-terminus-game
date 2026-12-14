@@ -1,0 +1,20 @@
+// Art direction from the GDD: rust orange, brass, iron grey; teal-ish shadows; warm orange lamps.
+export const PALETTE = {
+  sky: 0xc9925f,
+  fog: 0xb98a5e,
+  ground: 0x9a6a43,
+  groundDark: 0x7d5234,
+  rock: 0x6e5a4b,
+  deadwood: 0x4a3626,
+  scrap: 0x8a4a2a,
+  iron: 0x6a655e,
+  ironDark: 0x3d3935,
+  brass: 0xc9a352,
+  rust: 0xb5562b,
+  canvas: 0xb8a684,
+  wood: 0x6b4a2e,
+  lamp: 0xffa040,
+  sun: 0xffe2b8,
+  shadowFill: 0x4d7f86,
+  smoke: 0x8c857c,
+} as const;
