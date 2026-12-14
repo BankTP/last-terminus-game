@@ -8,6 +8,7 @@ import type { Ship } from '../ship/ship';
 import type { ShipSim } from '../sim/shipSim';
 import type { CrewManager } from '../crew/crewManager';
 import type { CrewMember } from '../crew/crew';
+import { UPGRADE_EFFECTS } from '../game/economy';
 
 /**
  * Landing / scavenging (GDD): the ship stops, a team walks down the ramp, scavengers
@@ -187,7 +188,12 @@ export class Landing {
   get exposureLeft(): number {
     let worst = 0;
     for (const m of this.members) if (m.c.onGround) worst = Math.max(worst, m.c.exposure);
-    return Math.max(0, ((100 - worst) / 100) * LANDING.exposureSeconds);
+    const rate = this.sim.has('suits') ? UPGRADE_EFFECTS.suitExposure : 1;
+    return Math.max(0, ((100 - worst) / 100) * (LANDING.exposureSeconds / rate));
+  }
+
+  get exposureMax(): number {
+    return LANDING.exposureSeconds / (this.sim.has('suits') ? UPGRADE_EFFECTS.suitExposure : 1);
   }
 
   get nextWaveIn(): number {
@@ -303,7 +309,7 @@ export class Landing {
     if (!c.onGround) return;
 
     // Hazard exposure.
-    c.exposure += (100 / LANDING.exposureSeconds) * dt;
+    c.exposure += (100 / LANDING.exposureSeconds) * (this.sim.has('suits') ? UPGRADE_EFFECTS.suitExposure : 1) * dt;
     if (c.exposure > 100) c.health -= LANDING.overExposureDamage * dt;
     if (c.health <= 0) {
       this.kill(m);
@@ -532,7 +538,7 @@ export class Landing {
       const to = best.mesh.position.clone();
       to.y += 0.3;
       if (Math.random() < LANDING.turret.hit) {
-        best.hp -= LANDING.turret.damage;
+        best.hp -= LANDING.turret.damage * (this.sim.has('turrets') ? UPGRADE_EFFECTS.turretDamage : 1);
         if (best.hp <= 0) this.removeMite(best);
       } else {
         to.x += (Math.random() - 0.5) * 2;

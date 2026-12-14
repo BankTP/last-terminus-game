@@ -22,6 +22,7 @@ import { RouteBar } from './ui/routeBar';
 import { EdgeMarkers } from './ui/edgeMarkers';
 import { Landing } from './landing/landing';
 import { LandingPanel } from './ui/landingPanel';
+import { StationPanel } from './ui/stationPanel';
 
 // Speed gears from the GDD: economy / normal / boost (units are metres per second).
 const GEAR_SPEEDS = [4, 6.5, 10] as const;
@@ -71,6 +72,7 @@ const state = {
   // A landing in progress isn't saved: reloading puts everyone back aboard.
   phase: (save.phase === 'landed' ? 'travel' : save.phase) as SaveData['phase'],
   landingPending: false,
+  won: save.won,
   branch: save.branch as Branch,
   eventsDone: new Set(save.eventsDone),
   split: save.split, // turret share of the steam (0 = all engine, 1 = all guns)
@@ -151,6 +153,20 @@ function leaveLanding(): void {
 }
 
 const modal = new Modal();
+const stationPanel = new StationPanel(sim, {
+  onLeave: () => leaveStation(),
+  onUpgrade: () => {
+    applyUpgradeVisuals();
+    if (state.phase === 'arrived' && !state.won) {
+      state.won = true;
+      stationPanel.setNote('คุณชนะ demo แล้ว จะซื้อของต่อหรือจบก็ได้');
+      persist();
+      stationPanel.hide();
+      showVictory();
+    }
+  },
+  onChange: () => persist(),
+});
 const routeBar = new RouteBar();
 const edgeMarkers = new EdgeMarkers();
 
@@ -213,14 +229,10 @@ function restart(): void {
 }
 
 function showStart(): void {
-  modal.show(
-    'สถานี A',
-    [
-      'ยานของคุณพร้อมออกเดินทางไปสถานี B แล้ว ระหว่างทางมีทุ่งสนิม จุดทรัพยากร และทางแยกให้เลือก',
-      'จัดลูกเรือให้ดี: ต้องมีคนตักถ่านที่หม้อไอน้ำ คนขับที่สะพาน และพลปืนประจำป้อม ป้อมปืนยิงเองอัตโนมัติ',
-      'ถ้าตัวยานเหลือ 0 เกมจบ',
-    ],
-    [{ label: 'ออกเดินทาง', primary: true, onClick: () => (state.phase = 'travel') }],
+  stationPanel.show(
+    'A',
+    'ออกเดินทาง',
+    'เป้าหมาย: ไปให้ถึงสถานี B แล้วซื้ออัปเกรด 1 ชิ้น · ต้องมีคนตักถ่าน คนขับ และพลปืน · ตัวยานเหลือ 0 = จบเกม',
   );
 }
 
@@ -252,14 +264,55 @@ function chooseBranch(b: Branch): void {
 }
 
 function showArrived(): void {
-  modal.show(
-    'ถึงสถานี B',
-    [
-      `ตัวยานเหลือ ${Math.ceil(sim.hull)} · เชื้อเพลิงเหลือ ${Math.ceil(sim.fuel)} · เศษเหล็ก ${Math.floor(sim.scrap)} · Cogs ${Math.floor(sim.cogs)}`,
-      'ตลาดและอู่อัปเกรดของสถานีจะมาใน step 5',
-    ],
-    [{ label: 'เล่นใหม่ตั้งแต่สถานี A', primary: true, onClick: restart }],
+  stationPanel.show(
+    'B',
+    'จบ demo',
+    state.won ? 'คุณชนะ demo แล้ว จะซื้อของต่อหรือจบก็ได้' : 'ซื้ออัปเกรดที่อู่ต่อยาน 1 ชิ้นเพื่อชนะ demo',
+    state.won ? 'market' : 'shipyard',
   );
+}
+
+function showVictory(): void {
+  modal.show(
+    'ชนะ demo!',
+    [
+      'ยานของคุณมาถึงสถานี B และได้อัปเกรดชิ้นแรกแล้ว',
+      `ระยะทาง ${Math.floor(state.distance).toLocaleString()} m · ลูกเรือรอด ${crew.crew.length}/5 · ตัวยาน ${Math.ceil(sim.hull)}`,
+      'ข้างหน้าคือทะเลทรายเถ้าเต็มรูปแบบ ซึ่งต้องมีระบบระบายความร้อนก่อน ในเกมเต็มจะมีภูมิภาคใหม่ให้ไปต่อ',
+    ],
+    [
+      { label: 'อยู่ในสถานีต่อ', onClick: () => showArrived() },
+      { label: 'เล่นใหม่ตั้งแต่สถานี A', primary: true, onClick: restart },
+    ],
+  );
+}
+
+function leaveStation(): void {
+  if (state.phase === 'start') {
+    stationPanel.hide();
+    state.phase = 'travel';
+    persist();
+    return;
+  }
+  if (state.won) {
+    stationPanel.hide();
+    showVictory();
+    return;
+  }
+  stationPanel.hide();
+  modal.show(
+    'ยังไม่ได้อัปเกรด',
+    ['เงื่อนไขชนะ demo คือซื้ออัปเกรด 1 ชิ้นที่สถานี B ลองขายเศษเหล็กหรือ Relic ที่ตลาดแล้วกลับไปที่อู่ต่อยาน'],
+    [
+      { label: 'กลับไปที่สถานี', primary: true, onClick: () => showArrived() },
+      { label: 'จบและเริ่มใหม่', onClick: restart },
+    ],
+  );
+}
+
+function applyUpgradeVisuals(): void {
+  ship.applyUpgrades(sim.upgrades);
+  for (const c of crew.crew) c.setSuit(sim.has('suits'));
 }
 
 function showLost(): void {
@@ -310,6 +363,7 @@ function runEvents(): void {
   }
 }
 
+applyUpgradeVisuals();
 if (state.phase === 'start') showStart();
 else if (state.phase === 'arrived') showArrived();
 else if (state.phase === 'lost') showLost();
@@ -391,7 +445,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'Space':
       e.preventDefault();
-      if (!modal.open) setPaused(!state.paused);
+      if (!modal.open && !stationPanel.open) setPaused(!state.paused);
       break;
     case 'KeyQ':
       blast();
@@ -424,6 +478,23 @@ window.addEventListener('resize', () => {
   iso.resize(window.innerWidth, window.innerHeight);
 });
 
+function persist(): void {
+  writeSave({
+    distance: state.distance,
+    gear: state.gear,
+    headlight: ship.headlight.visible,
+    cutaway: state.cutaway,
+    sim: sim.snapshot(),
+    crew: crew.save(),
+    phase: state.phase,
+    branch: state.branch,
+    eventsDone: [...state.eventsDone],
+    dead: [...dead],
+    won: state.won,
+    split: state.split,
+  });
+}
+
 // --- Main loop ---------------------------------------------------------------------
 const timer = new THREE.Timer();
 timer.connect(document);
@@ -440,7 +511,7 @@ let saveTimer = 0;
 function frame(): void {
   timer.update();
   const realDt = Math.min(timer.getDelta(), 0.1);
-  const dt = state.paused || modal.open ? 0 : realDt;
+  const dt = state.paused || modal.open || stationPanel.open ? 0 : realDt;
   clockTime += realDt;
 
   // Without anyone on the bridge the ship can only crawl along in economy.
@@ -462,7 +533,7 @@ function frame(): void {
   crew.update(dt);
   sim.update(dt, crew.crew, effGear, shift, engineMult);
   combat.update(dt, state.speed, state.distance, crew.crew, effGear, turretMult);
-  if (inAsh(state.distance, state.branch)) sim.hull = Math.max(0, sim.hull - HEAT_DAMAGE * dt);
+  if (inAsh(state.distance, state.branch)) sim.damageHull(HEAT_DAMAGE * dt);
   runEvents();
   if (state.landingPending && state.speed < 0.15) {
     state.landingPending = false;
@@ -605,6 +676,7 @@ function frame(): void {
     distance: state.distance,
     speed: state.speed,
     hull: sim.hull,
+    hullMax: sim.hullMax,
     fuel: sim.fuel,
     pressure: sim.pressure,
     stoke: sim.stokeRate,
@@ -631,19 +703,7 @@ function frame(): void {
   saveTimer += dt;
   if (saveTimer > 2) {
     saveTimer = 0;
-    writeSave({
-      distance: state.distance,
-      gear: state.gear,
-      headlight: ship.headlight.visible,
-      cutaway: state.cutaway,
-      sim: sim.snapshot(),
-      crew: crew.save(),
-      phase: state.phase,
-      branch: state.branch,
-      eventsDone: [...state.eventsDone],
-      dead: [...dead],
-      split: state.split,
-    });
+    persist();
   }
 
   requestAnimationFrame(frame);

@@ -1,5 +1,6 @@
 import { ROOMS, type RoomId } from '../ship/layout';
 import type { CrewMember } from '../crew/crew';
+import { UPGRADE_EFFECTS, type UpgradeId } from '../game/economy';
 
 /**
  * Ship systems simulation: steam pressure, fuel, room damage and repair.
@@ -42,6 +43,7 @@ export interface ShipSimState {
   scrap: number;
   cogs: number;
   relic: number;
+  upgrades: UpgradeId[];
   roomHp: Record<RoomId, number>;
 }
 
@@ -52,6 +54,7 @@ export class ShipSim {
   scrap = 0;
   cogs = 200; // GDD starting Cogs
   relic = 0;
+  readonly upgrades = new Set<UpgradeId>();
   readonly roomHp = Object.fromEntries(ROOMS.map((r) => [r.id, 100])) as Record<RoomId, number>;
   /** Seconds a room keeps flashing after taking damage. */
   readonly roomFlash = Object.fromEntries(ROOMS.map((r) => [r.id, 0])) as Record<RoomId, number>;
@@ -69,6 +72,7 @@ export class ShipSim {
     if (typeof s.scrap === 'number') this.scrap = s.scrap;
     if (typeof s.cogs === 'number') this.cogs = s.cogs;
     if (typeof s.relic === 'number') this.relic = s.relic;
+    if (Array.isArray(s.upgrades)) for (const u of s.upgrades) this.upgrades.add(u);
     if (s.roomHp) for (const r of ROOMS) if (typeof s.roomHp[r.id] === 'number') this.roomHp[r.id] = s.roomHp[r.id];
   }
 
@@ -80,11 +84,26 @@ export class ShipSim {
       scrap: this.scrap,
       cogs: this.cogs,
       relic: this.relic,
+      upgrades: [...this.upgrades],
       roomHp: { ...this.roomHp },
     };
   }
 
   /** Crew at their post in a room (walking crew do not count). */
+  has(u: UpgradeId): boolean {
+    return this.upgrades.has(u);
+  }
+
+  get hullMax(): number {
+    return this.has('armour') ? UPGRADE_EFFECTS.armourHullMax : 100;
+  }
+
+  /** All hull damage goes through here so armour plating can soften it. */
+  damageHull(amount: number): void {
+    const mult = this.has('armour') ? UPGRADE_EFFECTS.armourDamage : 1;
+    this.hull = Math.max(0, this.hull - amount * mult);
+  }
+
   crewIn(crew: CrewMember[], room: RoomId): CrewMember[] {
     return crew.filter((c) => c.room === room && c.atPost);
   }
@@ -152,7 +171,7 @@ export class ShipSim {
           stoke += TUNING.stokePerCrew; // everyone else shovels flat out
         }
       }
-      stoke *= this.roomEfficiency('boiler');
+      stoke *= this.roomEfficiency('boiler') * (this.has('boiler') ? UPGRADE_EFFECTS.boilerStoke : 1);
     }
     const drain = TUNING.engineDrain[gear] * engineMult * (metresTravelled > 0 ? 1 : 0.2);
     this.stokeRate = stoke;
@@ -162,7 +181,10 @@ export class ShipSim {
     this.pressure = Math.max(0, Math.min(TUNING.pressureMax, this.pressure + (stoke - drain - leak) * dt));
 
     // Fuel burns with distance, by gear; an engineer at the boiler saves some.
-    const fuelMult = TUNING.fuelGearMult[gear] * (this.engineerInBoiler(crew) ? TUNING.engineerFuelSaving : 1);
+    const fuelMult =
+      TUNING.fuelGearMult[gear] *
+      (this.engineerInBoiler(crew) ? TUNING.engineerFuelSaving : 1) *
+      (this.has('boiler') ? UPGRADE_EFFECTS.boilerFuel : 1);
     this.fuel = Math.max(0, this.fuel - metresTravelled * TUNING.fuelPerMetre * fuelMult);
 
     // Engineers vent automatically before the danger zone.
@@ -183,7 +205,7 @@ export class ShipSim {
     const shop = this.crewIn(crew, 'workshop').filter((c) => c.activity === 'working');
     if (shop.length && this.hull < 100) {
       const rate = shop.reduce((s, c) => s + (c.role === 'mechanic' ? TUNING.specialtyBonus : 1), 0);
-      this.hull = Math.min(100, this.hull + rate * TUNING.workshopHullRepair * this.roomEfficiency('workshop') * dt);
+      this.hull = Math.min(this.hullMax, this.hull + rate * TUNING.workshopHullRepair * this.roomEfficiency('workshop') * dt);
     }
   }
 
@@ -194,7 +216,7 @@ export class ShipSim {
 
   private burst(): void {
     this.damageRoom('boiler', TUNING.burstDamage);
-    this.hull = Math.max(0, this.hull - TUNING.burstHullDamage);
+    this.damageHull(TUNING.burstHullDamage);
     this.pressure = TUNING.burstPressureAfter;
     this.venting = 2;
     this.events.onBurst?.();

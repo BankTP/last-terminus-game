@@ -79,7 +79,7 @@ export class LandingPanel {
     if (!landing.active) return;
     const left = landing.exposureLeft;
     this.expNum.textContent = Math.ceil(left).toString();
-    this.expFill.style.width = `${(left / 90) * 100}%`;
+    this.expFill.style.width = `${(left / landing.exposureMax) * 100}%`;
     this.noiseFill.style.width = `${(1 - landing.nextWaveIn / 30) * 100}%`;
     this.waveNum.textContent = `ระลอก ${landing.wave}`;
     const g = landing.gathered;
