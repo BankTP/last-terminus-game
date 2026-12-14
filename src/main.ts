@@ -13,13 +13,15 @@ import { ShipSim, TUNING } from './sim/shipSim';
 import { Hud } from './ui/hud';
 import { CrewBar } from './ui/crewBar';
 import { RoomLabels } from './ui/roomLabels';
-import { clearSave, loadSave, writeSave } from './save';
+import { clearSave, loadSave, writeSave, type SaveData } from './save';
 import { Combat, COMBAT } from './combat/combat';
 import { Station } from './world/station';
 import { ROUTE_EVENTS, routeEnd, ashBlend, inAsh, SHORTCUT_LEN, DETOUR_LEN, type Branch } from './game/route';
 import { Modal } from './ui/modal';
 import { RouteBar } from './ui/routeBar';
 import { EdgeMarkers } from './ui/edgeMarkers';
+import { Landing } from './landing/landing';
+import { LandingPanel } from './ui/landingPanel';
 
 // Speed gears from the GDD: economy / normal / boost (units are metres per second).
 const GEAR_SPEEDS = [4, 6.5, 10] as const;
@@ -66,7 +68,9 @@ const state = {
   paused: false,
   cutaway: save.cutaway,
   exteriorAlpha: save.cutaway ? 0 : 1,
-  phase: save.phase,
+  // A landing in progress isn't saved: reloading puts everyone back aboard.
+  phase: (save.phase === 'landed' ? 'travel' : save.phase) as SaveData['phase'],
+  landingPending: false,
   branch: save.branch as Branch,
   eventsDone: new Set(save.eventsDone),
   split: save.split, // turret share of the steam (0 = all engine, 1 = all guns)
@@ -74,7 +78,8 @@ const state = {
 const HEAT_DAMAGE = 0.12; // hull/s in the Ash Desert without heat protection (GDD hazard)
 if (!save.headlight) ship.toggleHeadlight();
 
-const crew = new CrewManager(save.crew);
+const crew = new CrewManager(save.crew, save.dead);
+const dead = new Set(save.dead);
 for (const c of crew.crew) ship.hull.interior.add(c.mesh);
 
 let burstQueued = false;
@@ -107,6 +112,43 @@ let blastQueued = false;
 const stationA = new Station(0, 'A');
 const stationB = new Station(routeEnd(state.branch), 'B');
 scene.add(stationA.group, stationB.group);
+
+const landing = new Landing(scene, ship, sim, crew, {
+  onGather: (kind, amount) => {
+    if (kind === 'scrap') sim.scrap += amount;
+    else if (kind === 'fuel') sim.fuel = Math.min(TUNING.fuelMax, sim.fuel + amount);
+    else sim.relic += amount;
+    toast(`ขนขึ้นยาน: ${kind === 'scrap' ? 'เศษเหล็ก' : kind === 'fuel' ? 'น้ำมัน' : 'Relic'} +${amount}`, 1.5);
+  },
+  onDeath: (c) => {
+    dead.add(c.id);
+    crew.remove(c);
+    toast(`${c.name} เสียชีวิต`, 4);
+    hud.banner(`${c.name} เสียชีวิต`, 2.5);
+  },
+  onWave: (n, size) => {
+    hud.banner(`Rustmite ระลอก ${n}!`, 2);
+    toast(`ศัตรู ${size} ตัวกำลังมา`, 2.5);
+  },
+});
+const landingPanel = new LandingPanel({
+  onDeploy: (team) => {
+    landing.begin(state.distance, team);
+    landingPanel.showLive();
+    iso.recenter();
+    iso.setZoom(0.8);
+  },
+  onSkip: () => leaveLanding(),
+  onRecall: () => landing.recall(),
+  onDepart: () => leaveLanding(),
+});
+
+function leaveLanding(): void {
+  landing.end();
+  landingPanel.hide();
+  state.phase = 'travel';
+  iso.setZoom(1.35);
+}
 
 const modal = new Modal();
 const routeBar = new RouteBar();
@@ -240,8 +282,15 @@ function runEvents(): void {
         return;
       case 'landing':
         state.eventsDone.add(ev.id);
-        toast('จุดทรัพยากร: ฉากลงจอดเก็บของจะมาใน step 4', 4);
-        break;
+        modal.show(
+          'จุดทรัพยากร',
+          ['มีกองเศษเหล็ก บ่อน้ำมัน และซากที่อาจมี Relic ลงจอดเก็บของได้ แต่ยิ่งอยู่นาน ศัตรูยิ่งมาเยอะ และชุดพื้นฐานอยู่ข้างนอกได้ราว 90 วินาที'],
+          [
+            { label: 'ลงจอด', primary: true, onClick: () => (state.landingPending = true) },
+            { label: 'ผ่านไป', onClick: () => undefined },
+          ],
+        );
+        return;
       case 'swarm':
         state.eventsDone.add(ev.id);
         combat.spawnSwarm(ev.size ?? 6);
@@ -275,7 +324,6 @@ function sendSelectedTo(room: RoomId): void {
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 const floorMeshes = [...ship.hull.floors.values()];
-const crewHits = crew.crew.map((c) => c.hitTarget);
 
 function rayAt(clientX: number, clientY: number): void {
   const rect = renderer.domElement.getBoundingClientRect();
@@ -291,7 +339,7 @@ function pickRoom(clientX: number, clientY: number): RoomId | null {
 
 function pickCrew(clientX: number, clientY: number): string | null {
   rayAt(clientX, clientY);
-  const hit = raycaster.intersectObjects(crewHits, false)[0];
+  const hit = raycaster.intersectObjects(crew.crew.map((c) => c.hitTarget), false)[0];
   return (hit?.object.userData.crewId as string | undefined) ?? null;
 }
 
@@ -306,6 +354,15 @@ canvas.addEventListener('pointerup', (e) => {
   const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
   downAt = null;
   if (moved > 6) return;
+  if (landing.active) {
+    rayAt(e.clientX, e.clientY);
+    const hit = raycaster.intersectObjects(landing.nodeMeshes(), true)[0];
+    const id = hit?.object.userData.nodeId as number | undefined;
+    if (id !== undefined) {
+      landing.toggleQueue(id);
+      return;
+    }
+  }
   const crewId = pickCrew(e.clientX, e.clientY);
   if (crewId) {
     const c = crew.byId(crewId)!;
@@ -395,7 +452,7 @@ function frame(): void {
   let target = GEAR_SPEEDS[effGear] * sim.powerFactor() * Math.min(1.15, engineMult);
   // Stop at the stations: parked at A before departure, braking into B at the end.
   const end = routeEnd(state.branch);
-  if (state.phase !== 'travel') target = 0;
+  if (state.phase !== 'travel' || state.landingPending) target = 0;
   else if (state.branch && state.distance > end - 80) target = Math.min(target, Math.max(1.5, (end - state.distance) * 0.2));
   state.speed += (target - state.speed) * Math.min(1, dt * (target < state.speed ? 1.2 : 0.7));
   let shift = state.speed * dt;
@@ -407,7 +464,25 @@ function frame(): void {
   combat.update(dt, state.speed, state.distance, crew.crew, effGear, turretMult);
   if (inAsh(state.distance, state.branch)) sim.hull = Math.max(0, sim.hull - HEAT_DAMAGE * dt);
   runEvents();
-  if (state.phase === 'travel' && sim.hull <= 0) {
+  if (state.landingPending && state.speed < 0.15) {
+    state.landingPending = false;
+    state.phase = 'landed';
+    state.speed = 0;
+    landingPanel.showSetup(crew.crew);
+  }
+  if (state.phase === 'landed') landing.update(dt);
+  // Crew recover slowly aboard; exposure wears off.
+  for (const c of crew.crew) {
+    if (c.onGround) continue;
+    c.health = Math.min(100, c.health + 0.3 * dt);
+    c.exposure = Math.max(0, c.exposure - 2 * dt);
+  }
+  if ((state.phase === 'travel' || state.phase === 'landed') && crew.crew.length === 0) {
+    sim.hull = 0;
+  }
+  if ((state.phase === 'travel' || state.phase === 'landed') && sim.hull <= 0) {
+    landing.end();
+    landingPanel.hide();
     state.phase = 'lost';
     combat.clear();
     showLost();
@@ -521,6 +596,8 @@ function frame(): void {
   if (combat.latchedCount > 0) warnings.push({ text: `Rustmite เกาะยาน ${combat.latchedCount} ตัว! กด Q พ่นไอน้ำ` });
   if (combat.active && !crew.crew.some((c) => (c.room === 'turretL' || c.room === 'turretR') && c.atPost))
     warnings.push({ text: 'ไม่มีคนประจำป้อมปืน' });
+  if (landing.active && landing.groundCount > 0 && landing.exposureLeft < 15)
+    warnings.push({ text: 'ทีมบนพื้นใกล้เกินขีดจำกัด hazard! เรียกกลับ' });
   if (crew.selected) warnings.push({ text: `เลือก ${crew.selected.name} แล้ว คลิกห้องเพื่อส่งไป`, info: true });
 
   iso.update(realDt);
@@ -536,11 +613,13 @@ function frame(): void {
     canBlast: combat.canBlast(),
     scrap: sim.scrap,
     cogs: sim.cogs,
+    relic: sim.relic,
     warnings,
   });
   crewBar.update();
   routeBar.update(state.distance, state.branch, combat.raidersActive ? combat.chaseGauge : null);
   edgeMarkers.update(combat.positions(), iso.camera);
+  landingPanel.update(landing, iso.camera);
   roomLabels.update(
     ship.body,
     iso.camera,
@@ -562,6 +641,7 @@ function frame(): void {
       phase: state.phase,
       branch: state.branch,
       eventsDone: [...state.eventsDone],
+      dead: [...dead],
       split: state.split,
     });
   }
@@ -572,4 +652,4 @@ function frame(): void {
 requestAnimationFrame(frame);
 
 // Handy for debugging and balancing from the console.
-Object.assign(window, { game: { sim, crew, state, combat, TUNING } });
+Object.assign(window, { game: { sim, crew, state, combat, landing, TUNING } });

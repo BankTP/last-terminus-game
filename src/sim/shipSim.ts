@@ -41,6 +41,7 @@ export interface ShipSimState {
   hull: number;
   scrap: number;
   cogs: number;
+  relic: number;
   roomHp: Record<RoomId, number>;
 }
 
@@ -50,6 +51,7 @@ export class ShipSim {
   hull = 100;
   scrap = 0;
   cogs = 200; // GDD starting Cogs
+  relic = 0;
   readonly roomHp = Object.fromEntries(ROOMS.map((r) => [r.id, 100])) as Record<RoomId, number>;
   /** Seconds a room keeps flashing after taking damage. */
   readonly roomFlash = Object.fromEntries(ROOMS.map((r) => [r.id, 0])) as Record<RoomId, number>;
@@ -66,6 +68,7 @@ export class ShipSim {
     if (typeof s.hull === 'number') this.hull = s.hull;
     if (typeof s.scrap === 'number') this.scrap = s.scrap;
     if (typeof s.cogs === 'number') this.cogs = s.cogs;
+    if (typeof s.relic === 'number') this.relic = s.relic;
     if (s.roomHp) for (const r of ROOMS) if (typeof s.roomHp[r.id] === 'number') this.roomHp[r.id] = s.roomHp[r.id];
   }
 
@@ -76,6 +79,7 @@ export class ShipSim {
       hull: this.hull,
       scrap: this.scrap,
       cogs: this.cogs,
+      relic: this.relic,
       roomHp: { ...this.roomHp },
     };
   }

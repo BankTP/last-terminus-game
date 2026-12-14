@@ -50,6 +50,11 @@ export class IsoCamera {
     this.shakeAmt = Math.max(this.shakeAmt, amount);
   }
 
+  /** Ease to a zoom level (e.g. pull back for the landing). */
+  setZoom(z: number): void {
+    this.zoomGoal = THREE.MathUtils.clamp(z, 0.45, 3.2);
+  }
+
   recenter(): void {
     this.target.copy(this.home);
   }

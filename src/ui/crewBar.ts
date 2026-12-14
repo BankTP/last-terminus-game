@@ -14,7 +14,7 @@ export interface CrewBarCallbacks {
 export class CrewBar {
   private readonly el = document.getElementById('crew-bar')!;
   private readonly ghost = document.getElementById('drag-ghost')!;
-  private readonly cards = new Map<string, { card: HTMLElement; where: HTMLElement }>();
+  private readonly cards = new Map<string, { card: HTMLElement; where: HTMLElement; hp: HTMLElement }>();
 
   constructor(private readonly mgr: CrewManager, cb: CrewBarCallbacks) {
     for (const c of mgr.crew) {
@@ -32,9 +32,13 @@ export class CrewBar {
       rl.textContent = info.name;
       const where = document.createElement('div');
       where.className = 'where';
-      card.append(hat, nm, rl, where);
+      const hpBar = document.createElement('div');
+      hpBar.className = 'hp';
+      const hp = document.createElement('div');
+      hpBar.appendChild(hp);
+      card.append(hat, nm, rl, where, hpBar);
       this.el.appendChild(card);
-      this.cards.set(c.id, { card, where });
+      this.cards.set(c.id, { card, where, hp });
 
       let start: { x: number; y: number } | null = null;
       let dragging = false;
@@ -70,12 +74,21 @@ export class CrewBar {
   }
 
   update(): void {
-    for (const c of this.mgr.crew) {
-      const ui = this.cards.get(c.id)!;
+    for (const [id, ui] of this.cards) {
+      const c = this.mgr.byId(id);
+      if (!c) {
+        ui.card.classList.add('dead');
+        ui.where.textContent = 'เสียชีวิต';
+        ui.hp.style.width = '0%';
+        continue;
+      }
       ui.card.classList.toggle('selected', this.mgr.selected === c);
+      ui.card.classList.toggle('away', c.onGround || c.exiting);
       const roomName = ROOM_BY_ID[c.room].name;
-      const text = c.atPost ? roomName : `→ ${roomName}`;
+      const text = c.onGround ? (c.carrying ? 'แบกของ' : 'บนพื้น') : c.exiting ? '→ ลงพื้น' : c.atPost ? roomName : `→ ${roomName}`;
       if (ui.where.textContent !== text) ui.where.textContent = text;
+      ui.hp.style.width = `${Math.max(0, c.health)}%`;
+      ui.hp.style.background = c.health < 35 ? '#c3311b' : '#6a8f4e';
     }
   }
 }

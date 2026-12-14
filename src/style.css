@@ -229,3 +229,34 @@ kbd { font-size: 10px; opacity: 0.7; }
 #modal-buttons .sub { font-size: 12px; font-weight: 400; opacity: 0.8; margin-top: 3px; }
 .gauge-panel { bottom: 14px; }
 .chase.hidden { display: none; }
+
+/* --- Step 4: landing -------------------------------------------------------------- */
+.landing-panel { top: 196px; left: 14px; width: 230px; pointer-events: auto; }
+.landing-panel.hidden { display: none; }
+.lp-title { color: var(--brass); font-weight: 700; letter-spacing: 1px; margin-bottom: 6px; }
+.lp-hint { font-size: 11px; opacity: 0.75; line-height: 1.45; margin-bottom: 8px; }
+#lp-team { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+#lp-team label { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+#lp-team input { accent-color: var(--brass); width: 16px; height: 16px; }
+#lp-team .rl { font-size: 11px; opacity: 0.65; }
+.lp-btn {
+  display: block; width: 100%; margin-top: 6px; font: inherit; font-size: 13px; padding: 6px 0; cursor: pointer;
+  color: var(--text); background: var(--iron); border: 1px solid var(--brass-dark); border-radius: 5px;
+}
+.lp-btn.primary { background: linear-gradient(180deg, var(--brass), var(--brass-dark)); color: #1a1208; font-weight: 700; }
+.lp-btn:disabled { opacity: 0.4; cursor: default; }
+.lp-btn.hidden { display: none; }
+.fill.hazard { background: linear-gradient(90deg, #c3311b, #e0b83a 40%, #6a8f4e); }
+.fill.noise { background: linear-gradient(90deg, #8a6a3a, #e0603a); }
+.lp-got { font-size: 12px; margin: 8px 0 2px; line-height: 1.5; }
+.node-label {
+  position: absolute; transform: translate(-50%, -100%); pointer-events: none;
+  font-size: 11px; white-space: nowrap; padding: 2px 7px; border-radius: 10px;
+  background: rgba(28, 22, 17, 0.8); border: 1px solid rgba(201, 163, 82, 0.5);
+}
+.node-label .ord { display: inline-block; min-width: 16px; margin-right: 4px; font-weight: 700; color: #1a1208; background: #ffd27a; border-radius: 8px; text-align: center; }
+.node-label.relic { border-color: #3ad6c8; }
+.crew-card .hp { height: 4px; margin: 3px 6px 0; background: #15110d; border-radius: 2px; overflow: hidden; }
+.crew-card .hp div { height: 100%; background: #6a8f4e; }
+.crew-card.away { border-style: dashed; }
+.crew-card.dead { opacity: 0.35; pointer-events: none; }
