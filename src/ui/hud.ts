@@ -4,6 +4,8 @@ export interface HudCallbacks {
   onGear: (gear: number) => void;
   onVent: () => void;
   onPreset: (index: number) => void;
+  onSplit: (turretShare: number) => void;
+  onBlast: () => void;
 }
 
 export interface HudFrame {
@@ -15,6 +17,9 @@ export interface HudFrame {
   stoke: number;
   drain: number;
   canVent: boolean;
+  canBlast: boolean;
+  scrap: number;
+  cogs: number;
   warnings: { text: string; info?: boolean }[];
 }
 
@@ -42,6 +47,13 @@ export class Hud {
   private readonly drainEl = this.$('hud-drain');
   private readonly ventBtn = this.$('vent-btn') as HTMLButtonElement;
   private readonly warningsEl = this.$('warnings');
+  private readonly blastBtn = this.$('blast-btn') as HTMLButtonElement;
+  private readonly splitEl = this.$('split') as HTMLInputElement;
+  private readonly scrapEl = this.$('hud-scrap');
+  private readonly cogsEl = this.$('hud-cogs');
+  private readonly bannerEl = this.$('banner');
+  private bannerUntil = 0;
+  private time = 0;
   private readonly gearButtons: HTMLButtonElement[];
   private fpsAccum = 0;
   private fpsFrames = 0;
@@ -51,6 +63,10 @@ export class Hud {
     this.gearButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#speed-lever button'));
     for (const b of this.gearButtons) b.addEventListener('click', () => cb.onGear(Number(b.dataset.gear)));
     this.ventBtn.addEventListener('click', () => cb.onVent());
+    this.blastBtn.addEventListener('click', () => cb.onBlast());
+    this.splitEl.addEventListener('input', () => cb.onSplit(Number(this.splitEl.value) / 100));
+    // Keep keyboard shortcuts working after touching the slider.
+    this.splitEl.addEventListener('change', () => this.splitEl.blur());
 
     const presets = this.$('presets');
     PRESETS.forEach((p, i) => {
@@ -82,11 +98,27 @@ export class Hud {
     for (const b of this.gearButtons) b.classList.toggle('active', Number(b.dataset.gear) === gear);
   }
 
+  setSplit(turretShare: number): void {
+    this.splitEl.value = String(Math.round(turretShare * 100));
+  }
+
+  /** Big centre text for a few seconds (combat start, arrival). */
+  banner(text: string, seconds = 2.5): void {
+    this.bannerEl.textContent = text;
+    this.bannerEl.classList.remove('hidden');
+    this.bannerUntil = this.time + seconds;
+  }
+
   setPaused(paused: boolean): void {
     this.pausedEl.classList.toggle('hidden', !paused);
   }
 
   update(dt: number, f: HudFrame): void {
+    this.time += dt;
+    if (this.time > this.bannerUntil) this.bannerEl.classList.add('hidden');
+    this.scrapEl.textContent = Math.floor(f.scrap).toString();
+    this.cogsEl.textContent = Math.floor(f.cogs).toString();
+    this.blastBtn.disabled = !f.canBlast;
     this.distanceEl.textContent = Math.floor(f.distance).toLocaleString();
     this.speedEl.textContent = (f.speed * 3.6).toFixed(0);
     this.hullEl.textContent = Math.ceil(f.hull).toString();

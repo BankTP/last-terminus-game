@@ -3,7 +3,7 @@ import type { ShipSimState } from './sim/shipSim';
 import type { CrewSave } from './crew/crewManager';
 
 const KEY = 'last-terminus/save';
-const VERSION = 2;
+const VERSION = 3;
 
 export interface SaveData {
   distance: number;
@@ -12,9 +12,24 @@ export interface SaveData {
   cutaway: boolean;
   sim: Partial<ShipSimState>;
   crew: CrewSave | null;
+  phase: 'start' | 'travel' | 'arrived' | 'lost';
+  branch: 'shortcut' | 'detour' | null;
+  eventsDone: string[];
+  split: number;
 }
 
-const DEFAULTS: SaveData = { distance: 0, gear: 1, headlight: true, cutaway: true, sim: {}, crew: null };
+const DEFAULTS: SaveData = {
+  distance: 0,
+  gear: 1,
+  headlight: true,
+  cutaway: true,
+  sim: {},
+  crew: null,
+  phase: 'start',
+  branch: null,
+  eventsDone: [],
+  split: 0.5,
+};
 
 export function loadSave(): SaveData {
   try {
@@ -22,8 +37,8 @@ export function loadSave(): SaveData {
     if (!raw) return structuredClone(DEFAULTS);
     const parsed = JSON.parse(raw) as { v?: number; data?: Partial<SaveData> };
     if (!parsed.data) return structuredClone(DEFAULTS);
-    // v1 only had distance/gear/headlight; the rest falls back to defaults.
-    if (parsed.v !== VERSION && parsed.v !== 1) return structuredClone(DEFAULTS);
+    // Saves from before the route existed (v1/v2) start the demo over from Station A.
+    if (parsed.v !== VERSION) return structuredClone(DEFAULTS);
     return { ...structuredClone(DEFAULTS), ...parsed.data };
   } catch {
     return structuredClone(DEFAULTS);

@@ -139,14 +139,18 @@ class Chunk {
 export class Ground {
   readonly group = new THREE.Group();
   private readonly chunks: Chunk[] = [];
+  private readonly groundMat: THREE.MeshStandardMaterial;
+  private readonly ash = new THREE.Color(0.5, 0.52, 0.56);
+  private readonly ashGlow = new THREE.Color(0.17, 0.165, 0.16);
+  private readonly white = new THREE.Color(1, 1, 1);
 
   constructor() {
-    const groundMat = new THREE.MeshStandardMaterial({
+    const groundMat = (this.groundMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       flatShading: true,
       roughness: 0.95,
       metalness: 0,
-    });
+    }));
 
     // A dead tree: tapered trunk with two stubby branches, merged into one geometry.
     const trunk = new THREE.CylinderGeometry(0.12, 0.3, 3.2, 5).translate(0, 1.6, 0);
@@ -177,6 +181,13 @@ export class Ground {
       this.chunks.push(c);
       this.group.add(c.group);
     }
+  }
+
+  /** 0 = rust plains, 1 = ash desert: tints the ground (vertex colours multiply this). */
+  setAsh(t: number): void {
+    // Vertex colours are rust orange; darken and add a flat grey to read as ash.
+    this.groundMat.color.copy(this.white).lerp(this.ash, t);
+    this.groundMat.emissive.copy(this.ashGlow).multiplyScalar(t);
   }
 
   /** Position chunks for the given travelled distance and recycle ones behind the ship. */

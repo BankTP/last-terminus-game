@@ -39,6 +39,8 @@ export interface ShipSimState {
   pressure: number;
   fuel: number;
   hull: number;
+  scrap: number;
+  cogs: number;
   roomHp: Record<RoomId, number>;
 }
 
@@ -46,6 +48,8 @@ export class ShipSim {
   pressure = 50;
   fuel = 60;
   hull = 100;
+  scrap = 0;
+  cogs = 200; // GDD starting Cogs
   readonly roomHp = Object.fromEntries(ROOMS.map((r) => [r.id, 100])) as Record<RoomId, number>;
   /** Seconds a room keeps flashing after taking damage. */
   readonly roomFlash = Object.fromEntries(ROOMS.map((r) => [r.id, 0])) as Record<RoomId, number>;
@@ -60,11 +64,20 @@ export class ShipSim {
     if (typeof s.pressure === 'number') this.pressure = s.pressure;
     if (typeof s.fuel === 'number') this.fuel = s.fuel;
     if (typeof s.hull === 'number') this.hull = s.hull;
+    if (typeof s.scrap === 'number') this.scrap = s.scrap;
+    if (typeof s.cogs === 'number') this.cogs = s.cogs;
     if (s.roomHp) for (const r of ROOMS) if (typeof s.roomHp[r.id] === 'number') this.roomHp[r.id] = s.roomHp[r.id];
   }
 
   snapshot(): ShipSimState {
-    return { pressure: this.pressure, fuel: this.fuel, hull: this.hull, roomHp: { ...this.roomHp } };
+    return {
+      pressure: this.pressure,
+      fuel: this.fuel,
+      hull: this.hull,
+      scrap: this.scrap,
+      cogs: this.cogs,
+      roomHp: { ...this.roomHp },
+    };
   }
 
   /** Crew at their post in a room (walking crew do not count). */
@@ -103,7 +116,8 @@ export class ShipSim {
     return true;
   }
 
-  update(dt: number, crew: CrewMember[], gear: number, metresTravelled: number): void {
+  /** @param engineMult engine share of the steam split (1 = balanced) */
+  update(dt: number, crew: CrewMember[], gear: number, metresTravelled: number, engineMult = 1): void {
     if (dt <= 0) return;
     this.ventCooldown = Math.max(0, this.ventCooldown - dt);
     this.venting = Math.max(0, this.venting - dt);
@@ -136,7 +150,7 @@ export class ShipSim {
       }
       stoke *= this.roomEfficiency('boiler');
     }
-    const drain = TUNING.engineDrain[gear] * (metresTravelled > 0 ? 1 : 0.2);
+    const drain = TUNING.engineDrain[gear] * engineMult * (metresTravelled > 0 ? 1 : 0.2);
     this.stokeRate = stoke;
     this.drainRate = drain;
     // Without anyone stoking the fire cools and pressure bleeds off slowly too.

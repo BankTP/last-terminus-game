@@ -28,6 +28,8 @@ npm run build    # typecheck + production build into dist/
 | Crew presets: travel / combat / repair | 1 / 2 / 3 |
 | Cutaway / exterior view | C |
 | Vent steam | V (needs someone in the boiler room) |
+| Steam blast (clears Rustmites on the hull, costs 35 pressure) | Q |
+| Steam split engine ↔ turrets | Slider under the gauge |
 
 ## Build order
 
@@ -47,5 +49,7 @@ npm run build    # typecheck + production build into dist/
 - `src/ship/layout.ts` — rooms, doors, crew roster and presets (edit here to change the ship)
 - `src/crew/` — crew figures, walking between rooms, assignment rules
 - `src/sim/shipSim.ts` — steam pressure, fuel, room damage and repair; all numbers in `TUNING`
-- `src/ui/` — HUD, pressure gauge, crew bar, room labels
+- `src/game/route.ts` — the demo route: nodes, distances, events, Ash Desert stretch
+- `src/combat/combat.ts` — Rustmites, raider buggies, auto turrets, chase gauge; numbers in `COMBAT`
+- `src/ui/` — HUD, pressure gauge, crew bar, room labels, route bar, dialogs
 - `src/save.ts` — versioned localStorage save

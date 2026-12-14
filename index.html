@@ -19,6 +19,7 @@
           <div class="bar"><div class="fill hull" id="hud-hull-fill"></div></div>
           <span class="num" id="hud-hull">100</span>
         </div>
+        <div class="stat res"><span class="label">เศษเหล็ก</span><span id="hud-scrap">0</span><span class="label cogs-l">Cogs</span><span id="hud-cogs">200</span></div>
         <div class="bar-row" id="row-fuel">
           <span class="label">เชื้อเพลิง</span>
           <div class="bar"><div class="fill fuel" id="hud-fuel-fill"></div></div>
@@ -26,7 +27,21 @@
         </div>
       </div>
 
+      <div class="panel route" id="route">
+        <div class="route-track" id="route-track">
+          <div class="route-ash" id="route-ash"></div>
+          <div class="route-ship" id="route-ship"></div>
+        </div>
+        <div class="route-remain" id="route-remain"></div>
+        <div class="chase hidden" id="chase">
+          <span>หนีโจร</span>
+          <div class="bar"><div class="fill chase-fill" id="chase-fill"></div></div>
+        </div>
+      </div>
+
       <div id="warnings"></div>
+      <div id="banner" class="hidden"></div>
+      <div id="edge-markers"></div>
 
       <div class="panel gauge-panel">
         <svg id="gauge" viewBox="0 0 120 120" aria-label="แรงดันไอน้ำ">
@@ -40,6 +55,11 @@
         </svg>
         <div class="flow"><span id="hud-stoke">+0</span> / <span id="hud-drain">-0</span> ต่อวิ</div>
         <button id="vent-btn" title="ระบายไอ (V) ต้องมีคนอยู่ในห้องหม้อไอน้ำ">ระบายไอ <kbd>V</kbd></button>
+        <div class="split">
+          <div class="split-labels"><span>เครื่องยนต์</span><span>ป้อมปืน</span></div>
+          <input type="range" id="split" min="0" max="100" value="50" aria-label="แบ่งไอน้ำระหว่างเครื่องยนต์กับป้อมปืน" />
+        </div>
+        <button id="blast-btn" title="พ่นไอน้ำร้อนไล่ศัตรูที่เกาะยาน (Q) ใช้แรงดัน 35">พ่นไอน้ำ <kbd>Q</kbd></button>
       </div>
 
       <div class="panel lever" id="speed-lever">
@@ -59,12 +79,20 @@
 
       <div class="panel bottom-left hint-box">
         <div>คลิกลูกเรือแล้วคลิกห้อง หรือลากรูปลูกเรือไปวางที่ห้อง</div>
-        <div>1/2/3: preset · C: มองทะลุ/ภายนอก · V: ระบายไอ</div>
+        <div>1/2/3: preset · C: มองทะลุ/ภายนอก · V: ระบายไอ · Q: พ่นไอน้ำ</div>
         <div>ล้อเมาส์: ซูม · คลิกขวาค้าง: เลื่อนกล้อง · F: กลับที่ยาน</div>
         <div>Space: หยุดเวลา · L: ไฟหน้า</div>
       </div>
 
-      <div id="paused" class="hidden">หยุดเวลา</div>
+      <div id="paused" class="hidden">หยุดเวลา<small>กด Space เพื่อเล่นต่อ</small></div>
+
+      <div id="modal" class="hidden">
+        <div class="modal-card">
+          <h2 id="modal-title"></h2>
+          <div id="modal-body"></div>
+          <div id="modal-buttons"></div>
+        </div>
+      </div>
       <div id="fps" class="panel"></div>
       <div id="drag-ghost" class="hidden"></div>
     </div>
