@@ -15,6 +15,9 @@ export interface SaveData {
   phase: 'start' | 'travel' | 'landed' | 'arrived' | 'lost';
   dead: string[];
   won: boolean;
+  muted: boolean;
+  bloom: boolean;
+  dayTime: number | null;
   branch: 'shortcut' | 'detour' | null;
   eventsDone: string[];
   split: number;
@@ -32,6 +35,9 @@ const DEFAULTS: SaveData = {
   eventsDone: [],
   dead: [],
   won: false,
+  muted: false,
+  bloom: true,
+  dayTime: null,
   split: 0.5,
 };
 

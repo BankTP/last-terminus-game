@@ -42,7 +42,8 @@ interface Enemy {
 }
 
 export interface CombatCallbacks {
-  onKill: (kind: Kind) => void;
+  onKill: (kind: Kind, at: THREE.Vector3) => void;
+  onShot?: (friendly: boolean) => void;
   onShipHit: (room: RoomId | null) => void;
   onEvade: () => void;
   onBlast: () => void;
@@ -414,6 +415,7 @@ export class Combat {
         target.z += (Math.random() - 0.5) * 3;
       }
       this.friendly.add(muzzle, target);
+      this.cb.onShot?.(true);
     }
   }
 
@@ -435,10 +437,12 @@ export class Combat {
       toWorld.y += 3;
       toWorld.x -= 4;
       this.hostile.add(from, toWorld);
+      this.cb.onShot?.(false);
       this.cb.onEvade();
       return;
     }
     this.hostile.add(from, toWorld);
+    this.cb.onShot?.(false);
     this.sim.damageHull(COMBAT.buggy.shotDamage);
     const room = roomAt(to.x, THREE.MathUtils.clamp(to.z, -HULL_Z + 0.1, HULL_Z - 0.1))?.id ?? null;
     if (room) this.sim.damageRoom(room, COMBAT.buggy.roomDamage);
@@ -447,7 +451,7 @@ export class Combat {
 
   private kill(e: Enemy): void {
     e.state = 'dead';
-    this.cb.onKill(e.kind);
+    this.cb.onKill(e.kind, e.mesh.position.clone());
   }
 
   private distToHull(e: Enemy): number {

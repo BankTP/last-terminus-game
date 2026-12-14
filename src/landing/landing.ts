@@ -65,6 +65,8 @@ export interface LandingCallbacks {
   onGather: (kind: ResourceKind, amount: number) => void;
   onDeath: (c: CrewMember) => void;
   onWave: (n: number, size: number) => void;
+  onShot?: () => void;
+  onKill?: (at: THREE.Vector3) => void;
 }
 
 const RESOURCE_INFO: Record<ResourceKind, { name: string; amount: number; perTrip: number; gather: number }> = {
@@ -457,6 +459,7 @@ export class Landing {
     const to = best.mesh.position.clone();
     to.y += 0.3;
     this.tracers.add(from, to);
+    this.cb.onShot?.();
     m.c.face(Math.atan2(-(to.z - from.z), to.x - from.x));
     if (best.hp <= 0) this.removeMite(best);
   }
@@ -544,6 +547,7 @@ export class Landing {
         to.x += (Math.random() - 0.5) * 2;
       }
       this.tracers.add(from, to);
+      this.cb.onShot?.();
     }
   }
 
@@ -553,6 +557,7 @@ export class Landing {
     this.mites.splice(i, 1);
     this.group.remove(m.mesh);
     this.sim.scrap += 1;
+    this.cb.onKill?.(m.mesh.position.clone());
   }
 
   private spawnNodes(distance: number): void {

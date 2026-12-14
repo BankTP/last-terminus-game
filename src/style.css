@@ -78,7 +78,6 @@ html, body {
 }
 .hidden { display: none; }
 
-#fps { top: 14px; right: 14px; font-size: 11px; padding: 4px 8px; opacity: 0.6; }
 
 /* --- Step 2: bars, gauge, crew ------------------------------------------------ */
 .bar-row { display: flex; align-items: center; gap: 6px; font-size: 13px; margin-top: 4px; }
@@ -302,3 +301,13 @@ kbd { font-size: 10px; opacity: 0.7; }
 .st-acts button.owned { background: #3d5a32; border-color: #6a8f4e; opacity: 1; }
 #st-leave.primary { background: linear-gradient(180deg, var(--brass), var(--brass-dark)); color: #1a1208; font-weight: 700; }
 .st-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; font-size: 12px; opacity: 0.9; }
+
+/* --- Step 6: settings ------------------------------------------------------------- */
+.settings { position: absolute; top: 14px; right: 14px; display: flex; gap: 6px; align-items: center; pointer-events: auto; }
+.settings button {
+  font: inherit; font-size: 12px; color: var(--text); cursor: pointer; min-height: 30px;
+  background: rgba(28, 22, 17, 0.9); border: 1px solid var(--brass-dark); border-radius: 6px; padding: 4px 10px;
+}
+.settings button:hover { border-color: var(--brass); }
+.settings button.off { opacity: 0.55; }
+#fps { font-size: 11px; opacity: 0.6; padding: 0 4px; }

@@ -13,7 +13,7 @@ npm run dev      # http://localhost:5173
 npm run build    # typecheck + production build into dist/
 ```
 
-## Controls (so far)
+## Controls
 
 | Action | Input |
 | --- | --- |
@@ -32,10 +32,18 @@ npm run build    # typecheck + production build into dist/
 | Steam split engine ↔ turrets | Slider under the gauge |
 | Landing: queue resources to gather | Click resource piles (click again to remove) |
 | Landing: team, recall, take off | Landing panel on the left |
+| Sound on / off | M (or the settings button, bottom right) |
+| Bloom / glow on / off (turn off on slow machines) | G (or the settings button) |
 
 ## Goal
 
 Drive from Station A to Station B and buy one upgrade at B's shipyard. Hull 0 or losing the whole crew ends the run.
+
+## Day and night
+
+A full day lasts 7 minutes. At night the fog closes in, lamps and furnaces glow, and more
+Rustmites and raiders come. Sound is generated live with WebAudio (no audio files); browsers
+only start it after your first click or key press.
 
 ## Build order
 
@@ -49,7 +57,8 @@ Drive from Station A to Station B and buy one upgrade at B's shipyard. Hull 0 or
 ## Layout
 
 - `src/main.ts` — renderer, main loop, input
-- `src/scene/` — isometric camera, lighting
+- `src/scene/` — isometric camera, lighting, day/night cycle, bloom/vignette post-processing
+- `src/audio/sound.ts` — procedural engine/steam/wind loops and sound effects
 - `src/world/` — scrolling terrain chunks, particle puffs
 - `src/ship/` — the land ship model and animation
 - `src/ship/layout.ts` — rooms, doors, crew roster and presets (edit here to change the ship)

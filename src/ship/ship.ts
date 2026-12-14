@@ -204,6 +204,12 @@ export class Ship {
     }
   }
 
+  /** Lamps carry more weight at night: brighter, longer headlight beam. */
+  setNight(n: number): void {
+    this.headlight.intensity = 40 + n * 90;
+    this.headlight.distance = 38 + n * 14;
+  }
+
   toggleHeadlight(): void {
     this.headlightOn = !this.headlightOn;
     this.headlight.visible = this.headlightOn;
