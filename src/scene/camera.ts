@@ -6,13 +6,14 @@ import * as THREE from 'three';
  */
 export class IsoCamera {
   readonly camera: THREE.OrthographicCamera;
-  readonly target = new THREE.Vector3(0, 1.5, 0);
+  readonly target = new THREE.Vector3(0, 3.5, 0);
   private readonly offset: THREE.Vector3;
   private readonly viewSize = 34; // world units visible vertically at zoom 1
-  private zoomGoal = 1;
+  private zoomGoal = 1.35;
   private panning = false;
   private lastPointer = new THREE.Vector2();
-  private readonly home = new THREE.Vector3(0, 1.5, 0);
+  private readonly home = new THREE.Vector3(0, 3.5, 0);
+  private shakeAmt = 0;
 
   constructor(private readonly dom: HTMLElement) {
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
@@ -24,6 +25,7 @@ export class IsoCamera {
       Math.sin(pitch) * dist,
       Math.cos(pitch) * Math.cos(yaw) * dist,
     );
+    this.camera.zoom = this.zoomGoal;
     this.resize(window.innerWidth, window.innerHeight);
     this.bindInput();
     this.apply();
@@ -39,6 +41,15 @@ export class IsoCamera {
     this.camera.updateProjectionMatrix();
   }
 
+  get zoom(): number {
+    return this.camera.zoom;
+  }
+
+  /** Brief screen shake (boiler bursts, hits). */
+  shake(amount: number): void {
+    this.shakeAmt = Math.max(this.shakeAmt, amount);
+  }
+
   recenter(): void {
     this.target.copy(this.home);
   }
@@ -50,12 +61,18 @@ export class IsoCamera {
       this.camera.zoom = next;
       this.camera.updateProjectionMatrix();
     }
+    this.shakeAmt = Math.max(0, this.shakeAmt - dt * 2);
     this.apply();
   }
 
   private apply(): void {
     this.camera.position.copy(this.target).add(this.offset);
     this.camera.lookAt(this.target);
+    if (this.shakeAmt > 0) {
+      const a = this.shakeAmt * this.shakeAmt;
+      this.camera.position.x += (Math.random() - 0.5) * a;
+      this.camera.position.y += (Math.random() - 0.5) * a;
+    }
   }
 
   private bindInput(): void {

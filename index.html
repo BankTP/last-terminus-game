@@ -14,6 +14,32 @@
         <div class="title">LAST TERMINUS</div>
         <div class="stat"><span class="label">ระยะทาง</span><span id="hud-distance">0</span> m</div>
         <div class="stat"><span class="label">ความเร็ว</span><span id="hud-speed">0</span> km/h</div>
+        <div class="bar-row" id="row-hull">
+          <span class="label">ตัวยาน</span>
+          <div class="bar"><div class="fill hull" id="hud-hull-fill"></div></div>
+          <span class="num" id="hud-hull">100</span>
+        </div>
+        <div class="bar-row" id="row-fuel">
+          <span class="label">เชื้อเพลิง</span>
+          <div class="bar"><div class="fill fuel" id="hud-fuel-fill"></div></div>
+          <span class="num" id="hud-fuel">60</span>
+        </div>
+      </div>
+
+      <div id="warnings"></div>
+
+      <div class="panel gauge-panel">
+        <svg id="gauge" viewBox="0 0 120 120" aria-label="แรงดันไอน้ำ">
+          <circle cx="60" cy="60" r="54" class="g-face" />
+          <path id="g-red" class="g-red" />
+          <g id="g-ticks"></g>
+          <line id="g-needle" x1="60" y1="60" x2="60" y2="16" class="g-needle" />
+          <circle cx="60" cy="60" r="6" class="g-hub" />
+          <text x="60" y="88" class="g-value" id="g-value">50</text>
+          <text x="60" y="101" class="g-label">แรงดัน</text>
+        </svg>
+        <div class="flow"><span id="hud-stoke">+0</span> / <span id="hud-drain">-0</span> ต่อวิ</div>
+        <button id="vent-btn" title="ระบายไอ (V) ต้องมีคนอยู่ในห้องหม้อไอน้ำ">ระบายไอ <kbd>V</kbd></button>
       </div>
 
       <div class="panel lever" id="speed-lever">
@@ -24,13 +50,23 @@
         <div class="hint">W / S</div>
       </div>
 
+      <div id="room-labels"></div>
+
+      <div class="crew-dock">
+        <div class="presets" id="presets"></div>
+        <div class="panel crew-bar" id="crew-bar"></div>
+      </div>
+
       <div class="panel bottom-left hint-box">
-        <div>ล้อเมาส์: ซูม · คลิกขวาค้าง: เลื่อนกล้อง · F: กล้องกลับที่ยาน</div>
+        <div>คลิกลูกเรือแล้วคลิกห้อง หรือลากรูปลูกเรือไปวางที่ห้อง</div>
+        <div>1/2/3: preset · C: มองทะลุ/ภายนอก · V: ระบายไอ</div>
+        <div>ล้อเมาส์: ซูม · คลิกขวาค้าง: เลื่อนกล้อง · F: กลับที่ยาน</div>
         <div>Space: หยุดเวลา · L: ไฟหน้า</div>
       </div>
 
       <div id="paused" class="hidden">หยุดเวลา</div>
       <div id="fps" class="panel"></div>
+      <div id="drag-ghost" class="hidden"></div>
     </div>
 
     <script type="module" src="./src/main.ts"></script>

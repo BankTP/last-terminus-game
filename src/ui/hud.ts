@@ -1,21 +1,81 @@
+import { PRESETS } from '../ship/layout';
+
 export interface HudCallbacks {
   onGear: (gear: number) => void;
+  onVent: () => void;
+  onPreset: (index: number) => void;
 }
 
+export interface HudFrame {
+  distance: number;
+  speed: number;
+  hull: number;
+  fuel: number;
+  pressure: number;
+  stoke: number;
+  drain: number;
+  canVent: boolean;
+  warnings: { text: string; info?: boolean }[];
+}
+
+// Gauge sweep: 0 at -135°, 100 at +135°.
+const angleFor = (v: number) => -135 + (v / 100) * 270;
+const polar = (deg: number, r: number) => {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return [60 + Math.cos(a) * r, 60 + Math.sin(a) * r];
+};
+
 export class Hud {
-  private readonly distanceEl = document.getElementById('hud-distance')!;
-  private readonly speedEl = document.getElementById('hud-speed')!;
-  private readonly pausedEl = document.getElementById('paused')!;
-  private readonly fpsEl = document.getElementById('fps')!;
+  private readonly $ = (id: string) => document.getElementById(id)!;
+  private readonly distanceEl = this.$('hud-distance');
+  private readonly speedEl = this.$('hud-speed');
+  private readonly pausedEl = this.$('paused');
+  private readonly fpsEl = this.$('fps');
+  private readonly hullEl = this.$('hud-hull');
+  private readonly hullFill = this.$('hud-hull-fill');
+  private readonly fuelEl = this.$('hud-fuel');
+  private readonly fuelFill = this.$('hud-fuel-fill');
+  private readonly needle = this.$('g-needle');
+  private readonly gValue = this.$('g-value');
+  private readonly gaugePanel = document.querySelector('.gauge-panel')!;
+  private readonly stokeEl = this.$('hud-stoke');
+  private readonly drainEl = this.$('hud-drain');
+  private readonly ventBtn = this.$('vent-btn') as HTMLButtonElement;
+  private readonly warningsEl = this.$('warnings');
   private readonly gearButtons: HTMLButtonElement[];
   private fpsAccum = 0;
   private fpsFrames = 0;
+  private lastWarnings = '';
 
   constructor(cb: HudCallbacks) {
     this.gearButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#speed-lever button'));
-    for (const b of this.gearButtons) {
-      b.addEventListener('click', () => cb.onGear(Number(b.dataset.gear)));
+    for (const b of this.gearButtons) b.addEventListener('click', () => cb.onGear(Number(b.dataset.gear)));
+    this.ventBtn.addEventListener('click', () => cb.onVent());
+
+    const presets = this.$('presets');
+    PRESETS.forEach((p, i) => {
+      const b = document.createElement('button');
+      b.textContent = `${i + 1} ${p.name}`;
+      b.addEventListener('click', () => cb.onPreset(i));
+      presets.appendChild(b);
+    });
+
+    // Gauge ticks and red zone.
+    const ticks = this.$('g-ticks');
+    for (let v = 0; v <= 100; v += 10) {
+      const [x1, y1] = polar(angleFor(v), 46);
+      const [x2, y2] = polar(angleFor(v), v % 50 === 0 ? 38 : 42);
+      const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      l.setAttribute('x1', String(x1));
+      l.setAttribute('y1', String(y1));
+      l.setAttribute('x2', String(x2));
+      l.setAttribute('y2', String(y2));
+      l.setAttribute('class', 'g-tick');
+      ticks.appendChild(l);
     }
+    const [rx1, ry1] = polar(angleFor(90), 46);
+    const [rx2, ry2] = polar(angleFor(100), 46);
+    this.$('g-red').setAttribute('d', `M ${rx1} ${ry1} A 46 46 0 0 1 ${rx2} ${ry2}`);
   }
 
   setGear(gear: number): void {
@@ -26,9 +86,36 @@ export class Hud {
     this.pausedEl.classList.toggle('hidden', !paused);
   }
 
-  update(dt: number, distance: number, speed: number): void {
-    this.distanceEl.textContent = Math.floor(distance).toLocaleString();
-    this.speedEl.textContent = (speed * 3.6).toFixed(0);
+  update(dt: number, f: HudFrame): void {
+    this.distanceEl.textContent = Math.floor(f.distance).toLocaleString();
+    this.speedEl.textContent = (f.speed * 3.6).toFixed(0);
+    this.hullEl.textContent = Math.ceil(f.hull).toString();
+    this.hullFill.style.width = `${f.hull}%`;
+    this.hullEl.parentElement!.classList.toggle('low', f.hull < 30);
+    this.fuelEl.textContent = Math.ceil(f.fuel).toString();
+    this.fuelFill.style.width = `${f.fuel}%`;
+    this.fuelEl.parentElement!.classList.toggle('low', f.fuel < 15);
+
+    this.needle.style.transform = `rotate(${angleFor(f.pressure)}deg)`;
+    this.gValue.textContent = Math.round(f.pressure).toString();
+    this.gaugePanel.classList.toggle('danger', f.pressure > 90);
+    this.stokeEl.textContent = `+${f.stoke.toFixed(1)}`;
+    this.drainEl.textContent = `-${f.drain.toFixed(1)}`;
+    this.ventBtn.disabled = !f.canVent;
+
+    const key = f.warnings.map((w) => w.text).join('|');
+    if (key !== this.lastWarnings) {
+      this.lastWarnings = key;
+      this.warningsEl.replaceChildren(
+        ...f.warnings.map((w) => {
+          const d = document.createElement('div');
+          d.className = w.info ? 'warn info' : 'warn';
+          d.textContent = w.text;
+          return d;
+        }),
+      );
+    }
+
     this.fpsAccum += dt;
     this.fpsFrames++;
     if (this.fpsAccum >= 0.5) {
