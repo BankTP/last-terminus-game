@@ -14,9 +14,9 @@ export const TUNING = {
   engineDrain: [1.4, 2, 3.2], // pressure/s by gear (GDD: engine −2/s at normal)
   pressureForFullSpeed: 25,
   fuelMax: 100,
-  // GDD: 1 fuel per "10 distance" at normal speed. One GDD distance unit = 10 m here,
-  // so a full 60-unit tank lasts ~15 minutes at normal speed.
-  fuelPerMetre: 0.01,
+  // GDD: 1 fuel per "10 distance" at normal speed; one GDD unit = 5 m here (tuned in step 6
+  // so the starting 60 barely covers the detour and buying fuel at Station A matters).
+  fuelPerMetre: 0.02,
   fuelGearMult: [0.7, 1, 1.6],
   engineerFuelSaving: 0.85,
   engineerTarget: 82, // engineers keep pressure around here

@@ -13,7 +13,7 @@
       <div class="panel top-left">
         <div class="title">LAST TERMINUS</div>
         <div class="stat"><span class="label">ระยะทาง</span><span id="hud-distance">0</span> m</div>
-        <div class="stat"><span class="label">ความเร็ว</span><span id="hud-speed">0</span> km/h</div>
+        <div class="stat"><span class="label">ความเร็ว</span><span id="hud-speed">0</span> km/h<span class="label cogs-l">เวลา</span><span id="hud-clock">06:00</span></div>
         <div class="bar-row" id="row-hull">
           <span class="label">ตัวยาน</span>
           <div class="bar"><div class="fill hull" id="hud-hull-fill"></div></div>
@@ -81,7 +81,7 @@
         <div>คลิกลูกเรือแล้วคลิกห้อง หรือลากรูปลูกเรือไปวางที่ห้อง</div>
         <div>1/2/3: preset · C: มองทะลุ/ภายนอก · V: ระบายไอ · Q: พ่นไอน้ำ</div>
         <div>ล้อเมาส์: ซูม · คลิกขวาค้าง: เลื่อนกล้อง · F: กลับที่ยาน</div>
-        <div>Space: หยุดเวลา · L: ไฟหน้า</div>
+        <div>Space: หยุดเวลา · L: ไฟหน้า · M: เสียง · G: แสงฟุ้ง</div>
       </div>
 
       <div class="panel landing-panel hidden" id="landing-panel">
@@ -130,7 +130,11 @@
           <div id="modal-buttons"></div>
         </div>
       </div>
-      <div id="fps" class="panel"></div>
+      <div class="settings" id="settings">
+        <button id="set-sound" title="เปิด/ปิดเสียง (M)"></button>
+        <button id="set-bloom" title="แสงฟุ้งและขอบมืด (G) ปิดได้ถ้าเครื่องช้า"></button>
+        <span id="fps"></span>
+      </div>
       <div id="drag-ghost" class="hidden"></div>
     </div>
 

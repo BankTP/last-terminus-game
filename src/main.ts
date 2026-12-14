@@ -23,6 +23,9 @@ import { EdgeMarkers } from './ui/edgeMarkers';
 import { Landing } from './landing/landing';
 import { LandingPanel } from './ui/landingPanel';
 import { StationPanel } from './ui/stationPanel';
+import { Sound } from './audio/sound';
+import { Post } from './scene/post';
+import { DayNight } from './scene/dayNight';
 
 // Speed gears from the GDD: economy / normal / boost (units are metres per second).
 const GEAR_SPEEDS = [4, 6.5, 10] as const;
@@ -47,7 +50,7 @@ scene.environmentIntensity = 0.35;
 scene.fog = new THREE.Fog(PALETTE.fog, 125, 200);
 
 const iso = new IsoCamera(renderer.domElement);
-createLighting(scene);
+const lighting = createLighting(scene);
 
 const ground = new Ground();
 scene.add(ground.group);
@@ -58,10 +61,25 @@ scene.add(ship.root);
 const smoke = new PuffSystem(PALETTE.smoke, 160, 0.5);
 const dust = new PuffSystem(0xa8825a, 140, 1.4);
 const steam = new PuffSystem(0xf2efe8, 120, 1.2);
+const sparks = new PuffSystem(0xffa040, 120, 2.2);
+(sparks.mesh.material as THREE.MeshStandardMaterial).emissive.set(0xff7a20);
+(sparks.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 2;
+scene.add(sparks.mesh);
+const sparkVel = new THREE.Vector3();
+function sparkBurst(at: THREE.Vector3, n: number): void {
+  for (let i = 0; i < n; i++) {
+    sparkVel.set((Math.random() - 0.5) * 6, 2 + Math.random() * 4, (Math.random() - 0.5) * 6);
+    sparks.emit(at, { life: 0.5, size: 0.14, growth: -0.1, vel: sparkVel, jitter: 1 });
+  }
+}
 scene.add(smoke.mesh, dust.mesh, steam.mesh);
 
 // --- State ---------------------------------------------------------------------
 const save = loadSave();
+const sound = new Sound(save.muted);
+const post = new Post(renderer, scene, iso.camera);
+post.enabled = save.bloom;
+const dayNight = new DayNight(lighting, save.dayTime);
 const state = {
   distance: save.distance,
   speed: 0,
@@ -89,22 +107,31 @@ let ventQueued = false;
 const sim = new ShipSim({
   onBurst: () => {
     burstQueued = true;
+    sound.play('burst');
     toast('หม้อไอน้ำระเบิด! ห้องเสียหาย', 3);
   },
   onVent: () => {
     ventQueued = true;
+    sound.play('vent');
   },
 });
 sim.load(save.sim);
 
 const combat = new Combat(ship, sim, {
-  onKill: (kind) => {
+  onShot: (friendly) => sound.play(friendly ? 'shot' : 'enemyShot'),
+  onKill: (kind, at) => {
+    sound.play('kill');
+    sparkBurst(at, kind === 'buggy' ? 24 : 8);
     sim.scrap += kind === 'rustmite' ? COMBAT.rustmite.scrap : COMBAT.buggy.scrap;
   },
-  onShipHit: () => iso.shake(0.6),
+  onShipHit: () => {
+    iso.shake(0.6);
+    sound.play('hit');
+  },
   onEvade: () => toast('หลบกระสุนได้!', 1.2),
   onBlast: () => {
     blastQueued = true;
+    sound.play('blast');
   },
   onEscape: () => hud.banner('หนีโจรพ้นแล้ว!', 2.5),
 });
@@ -116,19 +143,27 @@ const stationB = new Station(routeEnd(state.branch), 'B');
 scene.add(stationA.group, stationB.group);
 
 const landing = new Landing(scene, ship, sim, crew, {
+  onShot: () => sound.play('shot'),
+  onKill: (at) => {
+    sound.play('kill');
+    sparkBurst(at, 8);
+  },
   onGather: (kind, amount) => {
+    sound.play('gather');
     if (kind === 'scrap') sim.scrap += amount;
     else if (kind === 'fuel') sim.fuel = Math.min(TUNING.fuelMax, sim.fuel + amount);
     else sim.relic += amount;
     toast(`ขนขึ้นยาน: ${kind === 'scrap' ? 'เศษเหล็ก' : kind === 'fuel' ? 'น้ำมัน' : 'Relic'} +${amount}`, 1.5);
   },
   onDeath: (c) => {
+    sound.play('death');
     dead.add(c.id);
     crew.remove(c);
     toast(`${c.name} เสียชีวิต`, 4);
     hud.banner(`${c.name} เสียชีวิต`, 2.5);
   },
   onWave: (n, size) => {
+    sound.play('alarm');
     hud.banner(`Rustmite ระลอก ${n}!`, 2);
     toast(`ศัตรู ${size} ตัวกำลังมา`, 2.5);
   },
@@ -165,7 +200,10 @@ const stationPanel = new StationPanel(sim, {
       showVictory();
     }
   },
-  onChange: () => persist(),
+  onChange: () => {
+    sound.play('coin');
+    persist();
+  },
 });
 const routeBar = new RouteBar();
 const edgeMarkers = new EdgeMarkers();
@@ -273,6 +311,7 @@ function showArrived(): void {
 }
 
 function showVictory(): void {
+  sound.play('victory');
   modal.show(
     'ชนะ demo!',
     [
@@ -346,7 +385,9 @@ function runEvents(): void {
         return;
       case 'swarm':
         state.eventsDone.add(ev.id);
-        combat.spawnSwarm(ev.size ?? 6);
+        // GDD: more enemies at night.
+        combat.spawnSwarm(Math.round((ev.size ?? 6) * (dayNight.isNight ? 1.3 : 1)));
+        sound.play('alarm');
         hud.banner(ev.title);
         setPaused(true);
         crew.applyPreset(1);
@@ -354,7 +395,8 @@ function runEvents(): void {
         break;
       case 'raiders':
         state.eventsDone.add(ev.id);
-        combat.spawnRaiders(ev.size ?? 2);
+        combat.spawnRaiders((ev.size ?? 2) + (dayNight.isNight ? 1 : 0));
+        sound.play('alarm');
         hud.banner(ev.title);
         setPaused(true);
         toast('สู้เพื่อชิงเศษเหล็ก หรือกดเร่ง (W) ให้เร็วกว่าโจรจนหนีพ้น', 5);
@@ -450,6 +492,12 @@ window.addEventListener('keydown', (e) => {
     case 'KeyQ':
       blast();
       break;
+    case 'KeyM':
+      toggleSound();
+      break;
+    case 'KeyG':
+      toggleBloom();
+      break;
     case 'KeyL':
       ship.toggleHeadlight();
       break;
@@ -473,8 +521,36 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// --- Settings: sound and post-processing --------------------------------------------
+const soundBtn = document.getElementById('set-sound')!;
+const bloomBtn = document.getElementById('set-bloom')!;
+function refreshSettings(): void {
+  soundBtn.textContent = sound.muted ? 'เสียง: ปิด' : 'เสียง: เปิด';
+  soundBtn.classList.toggle('off', sound.muted);
+  bloomBtn.textContent = post.enabled ? 'แสงฟุ้ง: เปิด' : 'แสงฟุ้ง: ปิด';
+  bloomBtn.classList.toggle('off', !post.enabled);
+}
+function toggleSound(): void {
+  sound.setMuted(!sound.muted);
+  refreshSettings();
+  persist();
+}
+function toggleBloom(): void {
+  post.enabled = !post.enabled;
+  refreshSettings();
+  persist();
+}
+soundBtn.addEventListener('click', toggleSound);
+bloomBtn.addEventListener('click', toggleBloom);
+refreshSettings();
+// A soft click for every UI button.
+document.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('button')) sound.play('click');
+});
+
 window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
+  post.resize(window.innerWidth, window.innerHeight);
   iso.resize(window.innerWidth, window.innerHeight);
 });
 
@@ -491,6 +567,9 @@ function persist(): void {
     eventsDone: [...state.eventsDone],
     dead: [...dead],
     won: state.won,
+    muted: sound.muted,
+    bloom: post.enabled,
+    dayTime: dayNight.time,
     split: state.split,
   });
 }
@@ -499,8 +578,8 @@ function persist(): void {
 const timer = new THREE.Timer();
 timer.connect(document);
 const tmp = new THREE.Vector3();
-const fogRust = new THREE.Color(PALETTE.fog);
-const skyRust = new THREE.Color(PALETTE.sky);
+let nightWarned = false;
+const hudClock = document.getElementById('hud-clock')!;
 const fogAsh = new THREE.Color(0x9c958c);
 let ashWarned = false;
 const up = new THREE.Vector3();
@@ -568,8 +647,20 @@ function frame(): void {
   stationB.update(dt, state.distance);
   const ash = ashBlend(state.distance, state.branch);
   ground.setAsh(ash);
-  (scene.fog as THREE.Fog).color.copy(fogRust).lerp(fogAsh, ash);
-  (scene.background as THREE.Color).copy(skyRust).lerp(fogAsh, ash * 0.8);
+  // Time of day moves only while travelling or on the ground, not in stations or menus.
+  dayNight.update(state.phase === 'travel' || state.phase === 'landed' ? dt : 0, fogAsh, ash);
+  const fog = scene.fog as THREE.Fog;
+  fog.color.copy(dayNight.fog);
+  fog.near = 125 - dayNight.night * 12;
+  fog.far = 200 - dayNight.night * 40;
+  (scene.background as THREE.Color).copy(dayNight.sky);
+  post.setNight(dayNight.night);
+  ship.setNight(dayNight.night);
+  if (dayNight.night > 0.5 && !nightWarned) {
+    nightWarned = true;
+    toast('ค่ำแล้ว ศัตรูจะออกมามากขึ้น · L เปิดปิดไฟหน้า', 4);
+  }
+  if (dayNight.night < 0.2) nightWarned = false;
 
   ground.update(state.distance);
   ship.update(dt, state.speed, state.distance);
@@ -645,6 +736,7 @@ function frame(): void {
     ship.hull.ventPoint.getWorldPosition(tmp);
     steam.emit(tmp, { life: 1, size: 0.35, growth: 1.4, vel: up.set(0, 5, 0), jitter: 1 });
   }
+  sparks.update(dt, shift);
   smoke.update(dt, shift);
   dust.update(dt, shift);
   steam.update(dt, shift);
@@ -672,6 +764,7 @@ function frame(): void {
   if (crew.selected) warnings.push({ text: `เลือก ${crew.selected.name} แล้ว คลิกห้องเพื่อส่งไป`, info: true });
 
   iso.update(realDt);
+  hudClock.textContent = dayNight.clock();
   hud.update(realDt, {
     distance: state.distance,
     speed: state.speed,
@@ -698,7 +791,8 @@ function frame(): void {
     (id) => ({ crew: sim.crewIn(crew.crew, id).length, slots: ROOM_BY_ID[id].slots.length, hp: sim.roomHp[id] }),
     1 - state.exteriorAlpha,
   );
-  renderer.render(scene, iso.camera);
+  sound.update(state.speed, sim.pressure, dt === 0, dayNight.night);
+  post.render(scene, iso.camera);
 
   saveTimer += dt;
   if (saveTimer > 2) {
@@ -712,4 +806,4 @@ function frame(): void {
 requestAnimationFrame(frame);
 
 // Handy for debugging and balancing from the console.
-Object.assign(window, { game: { sim, crew, state, combat, landing, TUNING } });
+Object.assign(window, { game: { sim, crew, state, combat, landing, dayNight, sound, TUNING } });
