@@ -25,10 +25,21 @@ export class CrewMember {
   room: RoomId;
   slot = 0;
   activity: CrewActivity = 'idle';
+  /** 0..100; at 0 the crew member dies for good (GDD permadeath). */
+  health = 100;
+  /** Hazard exposure while on the ground, 0..100+. */
+  exposure = 0;
+  /** True while away from the ship on a landing; position is then driven by the landing. */
+  onGround = false;
+  /** Walking out to the deploy ramp; the landing takes over when the path ends. */
+  exiting = false;
+  /** Carrying a load back to the ship (landing). */
+  carrying = false;
   private readonly figure = new THREE.Group();
   private readonly ring: THREE.Mesh;
   private readonly armL: THREE.Mesh;
   private readonly armR: THREE.Mesh;
+  private readonly load: THREE.Mesh;
   private path: THREE.Vector2[] = [];
   private phase = Math.random() * 10;
   private facing = 0;
@@ -61,6 +72,12 @@ export class CrewMember {
       m.castShadow = true;
       this.figure.add(m);
     }
+    // Load carried on the back during landings.
+    this.load = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.45), flat(0x8a5a32));
+    this.load.position.set(-0.3, 0.95, 0);
+    this.load.visible = false;
+    this.load.castShadow = true;
+    this.figure.add(this.load);
     this.mesh.add(this.figure);
 
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.42, 16), ringMat);
@@ -84,7 +101,7 @@ export class CrewMember {
   }
 
   get atPost(): boolean {
-    return this.path.length === 0;
+    return this.path.length === 0 && !this.onGround && !this.exiting;
   }
 
   setSelected(sel: boolean): void {
@@ -101,6 +118,20 @@ export class CrewMember {
     this.path = [...route, new THREE.Vector2(sx, sz)];
   }
 
+  /** Walk an explicit list of ship-local points (used to leave the ship). */
+  setPath(points: [number, number][]): void {
+    this.path = points.map(([x, z]) => new THREE.Vector2(x, z));
+  }
+
+  get pathDone(): boolean {
+    return this.path.length === 0;
+  }
+
+  /** Face a direction (radians, same convention as walking) — used on the ground. */
+  face(angle: number): void {
+    this.facing = angle;
+  }
+
   /** The room the figure is standing in right now (may differ from `room` while walking). */
   currentRoom(): RoomId {
     const x = this.mesh.position.x;
@@ -114,7 +145,7 @@ export class CrewMember {
   update(dt: number): void {
     this.phase += dt;
     const p = this.mesh.position;
-    if (this.path.length) {
+    if (this.path.length && !this.onGround) {
       this.activity = 'walking';
       const next = this.path[0];
       const dx = next.x - p.x;
@@ -133,11 +164,12 @@ export class CrewMember {
     }
     // Turn smoothly toward the walking direction, or toward the room's work object when at post.
     let targetFacing = this.facing;
-    if (!this.path.length) targetFacing = this.workFacing();
+    if (!this.path.length && !this.onGround && !this.exiting) targetFacing = this.workFacing();
     let diff = targetFacing - this.figure.rotation.y;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     this.figure.rotation.y += diff * Math.min(1, dt * 8);
 
+    this.load.visible = this.carrying;
     const t = this.phase;
     if (this.activity === 'walking') {
       this.figure.position.y = Math.abs(Math.sin(t * 9)) * 0.06;

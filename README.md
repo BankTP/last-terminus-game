@@ -30,6 +30,8 @@ npm run build    # typecheck + production build into dist/
 | Vent steam | V (needs someone in the boiler room) |
 | Steam blast (clears Rustmites on the hull, costs 35 pressure) | Q |
 | Steam split engine ↔ turrets | Slider under the gauge |
+| Landing: queue resources to gather | Click resource piles (click again to remove) |
+| Landing: team, recall, take off | Landing panel on the left |
 
 ## Build order
 
@@ -51,5 +53,6 @@ npm run build    # typecheck + production build into dist/
 - `src/sim/shipSim.ts` — steam pressure, fuel, room damage and repair; all numbers in `TUNING`
 - `src/game/route.ts` — the demo route: nodes, distances, events, Ash Desert stretch
 - `src/combat/combat.ts` — Rustmites, raider buggies, auto turrets, chase gauge; numbers in `COMBAT`
+- `src/landing/landing.ts` — landing/scavenging: resource nodes, ground crew jobs, exposure, noise waves; numbers in `LANDING`
 - `src/ui/` — HUD, pressure gauge, crew bar, room labels, route bar, dialogs
 - `src/save.ts` — versioned localStorage save

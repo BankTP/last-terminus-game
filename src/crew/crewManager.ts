@@ -10,9 +10,10 @@ export class CrewManager {
   readonly crew: CrewMember[] = [];
   selected: CrewMember | null = null;
 
-  constructor(saved: CrewSave | null) {
+  constructor(saved: CrewSave | null, dead: string[] = []) {
     const initial = saved ?? PRESETS[0].rooms;
     for (const def of STARTING_CREW) {
+      if (dead.includes(def.id)) continue;
       const want = initial[def.id] ?? 'cargo';
       const room = this.freeSlot(want) !== null ? want : this.anyFreeRoom();
       const c = new CrewMember(def, room, this.freeSlot(room) ?? 0);
@@ -37,6 +38,7 @@ export class CrewManager {
 
   /** Send a crew member to a room. Returns false when the room is full. */
   assign(c: CrewMember, room: RoomId): boolean {
+    if (c.onGround || c.exiting) return false;
     if (c.room === room) return true;
     const slot = this.freeSlot(room, c);
     if (slot === null) return false;
@@ -48,7 +50,8 @@ export class CrewManager {
     const preset = PRESETS[index];
     if (!preset) return;
     // Park everyone in a virtual "unassigned" state first so swaps never block each other.
-    const targets = this.crew.map((c) => ({ c, room: preset.rooms[c.id] ?? c.room }));
+    // Crew away on a landing keep their place and are left out.
+    const targets = this.crew.filter((c) => !c.onGround && !c.exiting).map((c) => ({ c, room: preset.rooms[c.id] ?? c.room }));
     const taken = new Map<RoomId, number>();
     for (const { c, room } of targets) {
       const n = taken.get(room) ?? 0;
@@ -58,6 +61,14 @@ export class CrewManager {
       taken.set(finalRoom, slot + 1);
       if (c.room !== finalRoom || c.slot !== slot) c.assign(finalRoom, slot);
     }
+  }
+
+  /** Permanent death (GDD): drop the crew member from the roster. */
+  remove(c: CrewMember): void {
+    if (this.selected === c) this.select(null);
+    c.mesh.removeFromParent();
+    const i = this.crew.indexOf(c);
+    if (i >= 0) this.crew.splice(i, 1);
   }
 
   select(c: CrewMember | null): void {
@@ -74,8 +85,15 @@ export class CrewManager {
     return Object.fromEntries(this.crew.map((c) => [c.id, c.room]));
   }
 
-  private anyFreeRoom(): RoomId {
-    for (const id of Object.keys(ROOM_BY_ID) as RoomId[]) if (this.freeSlot(id) !== null) return id;
+  /** Back aboard after a landing: return to the old room, or any free one. */
+  reboard(c: CrewMember): void {
+    const want = this.freeSlot(c.room, c) !== null ? c.room : this.anyFreeRoom(c);
+    c.assign(want, this.freeSlot(want, c) ?? 0);
+  }
+
+  private anyFreeRoom(ignore?: CrewMember): RoomId {
+    for (const id of Object.keys(ROOM_BY_ID) as RoomId[]) if (this.freeSlot(id, ignore) !== null) return id;
     return 'cargo';
   }
+
 }

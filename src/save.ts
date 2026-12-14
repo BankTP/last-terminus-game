@@ -12,7 +12,8 @@ export interface SaveData {
   cutaway: boolean;
   sim: Partial<ShipSimState>;
   crew: CrewSave | null;
-  phase: 'start' | 'travel' | 'arrived' | 'lost';
+  phase: 'start' | 'travel' | 'landed' | 'arrived' | 'lost';
+  dead: string[];
   branch: 'shortcut' | 'detour' | null;
   eventsDone: string[];
   split: number;
@@ -28,6 +29,7 @@ const DEFAULTS: SaveData = {
   phase: 'start',
   branch: null,
   eventsDone: [],
+  dead: [],
   split: 0.5,
 };
 

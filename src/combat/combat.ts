@@ -122,7 +122,7 @@ function makeBuggy(): THREE.Group {
   return g;
 }
 
-class Tracers {
+export class Tracers {
   readonly lines: THREE.LineSegments;
   private readonly life: number[] = [];
   private readonly pos: Float32Array;

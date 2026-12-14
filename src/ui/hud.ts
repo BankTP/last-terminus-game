@@ -20,6 +20,7 @@ export interface HudFrame {
   canBlast: boolean;
   scrap: number;
   cogs: number;
+  relic: number;
   warnings: { text: string; info?: boolean }[];
 }
 
@@ -51,6 +52,7 @@ export class Hud {
   private readonly splitEl = this.$('split') as HTMLInputElement;
   private readonly scrapEl = this.$('hud-scrap');
   private readonly cogsEl = this.$('hud-cogs');
+  private readonly relicEl = this.$('hud-relic');
   private readonly bannerEl = this.$('banner');
   private bannerUntil = 0;
   private time = 0;
@@ -118,6 +120,7 @@ export class Hud {
     if (this.time > this.bannerUntil) this.bannerEl.classList.add('hidden');
     this.scrapEl.textContent = Math.floor(f.scrap).toString();
     this.cogsEl.textContent = Math.floor(f.cogs).toString();
+    this.relicEl.textContent = Math.floor(f.relic).toString();
     this.blastBtn.disabled = !f.canBlast;
     this.distanceEl.textContent = Math.floor(f.distance).toLocaleString();
     this.speedEl.textContent = (f.speed * 3.6).toFixed(0);

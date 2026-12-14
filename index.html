@@ -19,7 +19,7 @@
           <div class="bar"><div class="fill hull" id="hud-hull-fill"></div></div>
           <span class="num" id="hud-hull">100</span>
         </div>
-        <div class="stat res"><span class="label">เศษเหล็ก</span><span id="hud-scrap">0</span><span class="label cogs-l">Cogs</span><span id="hud-cogs">200</span></div>
+        <div class="stat res"><span class="label">เศษเหล็ก</span><span id="hud-scrap">0</span><span class="label cogs-l">Relic</span><span id="hud-relic">0</span><span class="label cogs-l">Cogs</span><span id="hud-cogs">200</span></div>
         <div class="bar-row" id="row-fuel">
           <span class="label">เชื้อเพลิง</span>
           <div class="bar"><div class="fill fuel" id="hud-fuel-fill"></div></div>
@@ -83,6 +83,25 @@
         <div>ล้อเมาส์: ซูม · คลิกขวาค้าง: เลื่อนกล้อง · F: กลับที่ยาน</div>
         <div>Space: หยุดเวลา · L: ไฟหน้า</div>
       </div>
+
+      <div class="panel landing-panel hidden" id="landing-panel">
+        <div class="lp-title">ลงจอดเก็บของ</div>
+        <div id="lp-setup">
+          <div class="lp-hint">เลือกคนลงพื้น (ผู้คุ้มกันจะคุ้มกัน ที่เหลือเก็บของ) คนที่อยู่บนยานต้องประจำป้อมไว้</div>
+          <div id="lp-team"></div>
+          <button id="lp-go" class="lp-btn primary">ส่งทีมลง</button>
+          <button id="lp-skip" class="lp-btn">ไม่ลงแล้ว ออกเดินทาง</button>
+        </div>
+        <div id="lp-live" class="hidden">
+          <div class="lp-hint">คลิกกองทรัพยากรเพื่อเรียงลำดับให้คนเก็บของ</div>
+          <div class="bar-row"><span class="label">เวลาบนพื้น</span><div class="bar"><div class="fill hazard" id="lp-exp-fill"></div></div><span class="num" id="lp-exp">90</span></div>
+          <div class="bar-row"><span class="label">เสียงดัง</span><div class="bar"><div class="fill noise" id="lp-noise-fill"></div></div><span class="num" id="lp-wave">0</span></div>
+          <div class="lp-got" id="lp-got"></div>
+          <button id="lp-recall" class="lp-btn">เรียกกลับ</button>
+          <button id="lp-depart" class="lp-btn primary">ออกเดินทาง</button>
+        </div>
+      </div>
+      <div id="node-labels"></div>
 
       <div id="paused" class="hidden">หยุดเวลา<small>กด Space เพื่อเล่นต่อ</small></div>
 
